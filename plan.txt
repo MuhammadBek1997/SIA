@@ -1,0 +1,475 @@
+S.I.A. — Semi-Independent Assistant
+Reja
+==============================
+
+Maqsad
+------
+S.I.A. — Muhammadning shaxsiy dasturchi yordamchisi.
+Loyihalarida uning hard skill lari bilan ishlaydi: o'qiydi, yozadi, tuzatadi,
+testni ishga tushiradi, xatoni ko'rib yana tuzatadi.
+
+"Semi-independent" degani:
+- vazifani qadamlarga bo'ladi va o'zi bajaradi
+- loyiha fayllarini va Muhammadning qoidalarini o'qiydi
+- kod yozishdan oldin rejasini ko'rsatadi
+- o'chirish, push, deploy, sirli kalit kabi ishlarda avval ruxsat so'raydi
+- Muhammad tuzatgan joy keyingi safar qoida bo'lib qoladi
+
+To'liq ish shu ma'noda:
+- kundalik kod ishining katta qismi: tushuntirish, funksiya, tuzatish, test
+- bir nechta faylni uning uslubida o'zgartirish
+- yakuniy qaror va qiyin arxitektura hali Muhammadda qoladi
+
+
+Nima kuch beradi (obuna emas)
+-----------------------------
+Qimmat oylik obuna (ChatGPT Plus, Claude Pro) shart emas.
+Kuch uch qismdan chiqadi:
+
+1. Skill lar — Muhammadning o'zi yozgan qoidalar.
+   Model aqlli bo'lib tug'ilmaydi. Qanday kod yozishni undan oladi.
+   Masalan: nomlash, papka tuzilmasi, xato uslubi, qaysi kutubxona,
+   nima qilmaslik kerak. Har tuzatish yangi qator bo'lib qo'shiladi.
+
+2. Vositalar — gapirish emas, ish qilish.
+   Loyihani ko'rish, fayl o'qish, qidirish, fayl yozish, buyruq va test ishlatish.
+   Shu vositalar kichik modelni ham foydali qiladi, chunki u taxmin qilmay,
+   haqiqiy kod va xato matnini ko'radi.
+
+3. Model — bitta bepul Gemini kalit, ikki vazifa.
+   - Kod va matn: Gemini Flash-Lite. Kuniga yuzlab so'rov, token bepul.
+   - Ovoz: gemini-3.8-live. Shu kalit. Mikrofonni eshitadi, o'zi ovozda javob beradi.
+   - Telefon: avval haqiqiy raqam emas. Telefondan S.I.A. sahifasini ochib gaplashiladi.
+     Oddiy qo'ng'iroq raqami (Twilio) keyin, u daqiqasiga pul.
+   - Kalit tugasa yoki internet bo'lmasa: Ollama, to'xtab qolmasin.
+   - Bepul qatlamda Google suhbatni mahsulotini yaxshilash uchun ishlatishi mumkin.
+
+Lokal model GPT-4 / Claude darajasida emas. Farqni skill + vosita +
+qiyin joyda arzon model yopadi. Yangi katta modelni noldan o'qitmaymiz:
+bu millionlab dollar va S.I.A. ga kerak emas.
+
+
+Nima quramiz, nima qurmaymiz
+-----------------------------
+Quramiz:
+- tayyor LLM ustida kod yordamchisi
+- skills/ papkasida Muhammadning uslubi va qarorlari
+- loyiha ustida o'qish, yozish, test
+- avval terminal, oyna keyinroq
+
+Qurmaymiz:
+- o'zimizning katta modelimizni o'qitish
+- qimmat oylik obunaga bog'langan tizim
+- tasdiqsiz git push, o'chirish, deploy
+
+
+Ish tartibi
+-----------
+Har bosqich:
+1. Shu bosqichdagi YouTube qidiruvini ko'rasan (1-2 ta video yetarli).
+2. Tushunmagan joyingni shu chatda so'raysan.
+3. Birgalikda shu papkada kod yozamiz.
+4. Ishlayotganini tekshiramiz, keyin keyingi bosqichga o'tamiz.
+
+Bir vaqtda hammasini qurmaymiz. Har bosqich alohida ishlaydigan dastur bo'lishi kerak.
+
+
+Texnologiya
+-----------
+- Til: Python 3.11+
+- Kalit: bitta GEMINI_API_KEY, faqat .env da. aistudio.google.com/apikey
+- Matn modeli: Gemini Flash-Lite
+- Ovoz modeli: gemini-3.8-live (Live API, WebSocket)
+- Zaxira: Ollama, kalit yoki internet bo'lmasa
+- Interfeys: avval terminal, keyin oddiy veb.
+- Kutubxona: avval httpx. LangChain ni asos tushungach ko'ramiz.
+
+Kompyuter: 16 GB RAM foydali boshlang'ich. 8 GB da ham yuramiz, model kichikroq bo'ladi.
+Alohida videokarta bo'lsa tezroq va kattaroq kod modeli sig'adi.
+
+
+Papka tuzilmasi
+---------------
+S.I.A/
+  plan.txt
+  README.md
+  requirements.txt
+  .env.example
+  skills/                 — Muhammadning hard skill lari (qisqa .md fayllar)
+    coding.md             — umumiy kod qoidalari
+    projects.md           — loyihalar va ularning uslubi
+  sia/
+    main.py               — ishga tushirish
+    chat.py               — model bilan suhbat
+    memory.py             — suhbat va eslatmalar
+    tools.py              — fayl, qidiruv, buyruq
+    agents.py             — reja -> harakat -> natija
+  data/
+    memory.json
+
+
+Bosqich 0 — Muhit
+-----------------
+Maqsad: Python, venv, Ollama, kompyuterga mos kod modeli.
+
+Qilamiz:
+- Python va RAM / videokartani tekshirish
+- venv
+- Ollama va bitta kichik modelni sinash
+- kod modeli o'lchamini shu tekshiruvdan keyin tanlash
+- requirements.txt va README.md
+
+YouTube da qidir:
+- "install Ollama run local LLM"
+- "Ollama qwen2.5-coder"
+- "Python virtual environment venv Windows"
+
+Tayyor belgisi: terminalda model javob bersa va python ishlasa.
+
+
+Bosqich 1 — Oddiy suhbat
+------------------------
+Maqsad: terminalda S.I.A. bilan yozishish.
+
+Qilamiz:
+- Ollama API (localhost:11434)
+- "exit" da chiqish
+- system prompt: dasturchi yordamchisi, qisqa va aniq
+
+YouTube da qidir:
+- "Ollama Python API chat tutorial"
+
+Tayyor belgisi: kod haqida savolga javob qaytsa.
+
+
+Bosqich 2 — Suhbat xotirasi
+---------------------------
+Maqsad: bitta ish sessiyasida oldingi gap va qarorlarni ushlab turish.
+
+Qilamiz:
+- xabarlar ro'yxati (user / assistant)
+- modelga oxirgi N ta xabar
+- kontekst cheksiz o'smasin
+
+YouTube da qidir:
+- "LLM conversation history context window explained"
+
+Tayyor belgisi: "shu funksiyani shu uslubda yoz" deyilsa, keyingi javobda ushlab qolsa.
+
+
+Bosqich 3 — Kod vositalari
+--------------------------
+Maqsad: taxmin emas, loyihadagi haqiqiy fayl bilan ishlash.
+
+Vositalar, shu tartibda:
+- papka ro'yxati
+- fayl o'qish
+- matn qidirish
+- joriy vaqt (kichik sinov vositasi)
+
+Yozish keyingi bosqichda, agent tasdiq bilan.
+
+YouTube da qidir:
+- "LLM tool calling function calling explained"
+- "Ollama tool calling Python tutorial"
+
+Tayyor belgisi: "plan.txt ni ochib, maqsadni ayt" deganda faylni o'qib javob bersa.
+
+
+Bosqich 4 — Agent tsikli
+------------------------
+Maqsad: bitta kod vazifasini bir necha qadamda bajarish.
+
+Tsikl:
+1. Maqsad.
+2. Model qaysi vosita kerakligini aytadi.
+3. Dastur vositani ishlatadi.
+4. Natija modelga qaytadi.
+5. Yetarli bo'lsa javob, bo'lmasa yana qadam (maksimum 8).
+6. Fayl yozish, o'chirish, terminaldagi xavfli buyruq tasdiqsiz yurmaydi.
+
+YouTube da qidir:
+- "ReAct agent explained"
+- "build AI agent from scratch Python"
+
+Tayyor belgisi: "shu papkani ko'r va skills qayerda turishini ayt"
+kabi vazifa o'zi fayl ochib bajarsa.
+
+
+Bosqich 5 — Hard skill lar
+--------------------------
+Maqsad: model Muhammadning uslubini o'zidan olsin, internetdagi umumiy uslubdan emas.
+
+Qilamiz:
+- skills/coding.md — qisqa qoidalar (til, nomlash, nima yozilmasin)
+- skills/projects.md — qaysi loyiha, qanday stack
+- har kod vazifasida shu fayllar system prompt ga qo'shiladi
+- Muhammad "bunday emas, mana bunday" desa, shu gap skills ga qisqa qator bo'lib yoziladi
+
+YouTube da qidir:
+- "system prompt for coding assistant"
+- "LLM project rules context"
+
+Tayyor belgisi: coding.md dagi qoida javobda ko'rinsa
+(masalan "javob o'zbekcha" yoki "Python da type hint qo'y").
+
+
+Bosqich 6 — Loyihada ishlash
+----------------------------
+Maqsad: S.I.A. ni bitta haqiqiy loyiha papkasiga qaratish.
+
+Qilamiz:
+- ish papkasini tanlash (S.I.A. ning o'zi yoki boshqa loyiha)
+- fayl yozish: avval diff ko'rsatiladi, keyin ruxsat
+- ruxsat etilgan buyruq: test yoki bitta aniq skript
+- xato matnini o'qib, yana tuzatish taklifi
+- .env, kalit, node_modules, .git ichiga tegmaydi
+
+YouTube da qidir:
+- "AI code agent read write files Python"
+- "run tests from Python subprocess safely"
+
+Tayyor belgisi: kichik vazifa — bitta funksiya qo'shish yoki xatoni tuzatish —
+reja, diff, ruxsat, test gacha borsa.
+
+
+Bosqich 7 — Gemini kalit
+------------------------
+Maqsad: bepul Gemini ni S.I.A. ga ulash.
+
+Qilamiz:
+- aistudio.google.com/apikey dan kalit
+- .env ichida GEMINI_API_KEY
+- matn so'rovi Flash-Lite ga
+- kalit yo'q bo'lsa tushunarli xabar, dastur yiqilmaydi
+
+YouTube da qidir:
+- "Google AI Studio API key"
+- "Gemini API Python quickstart"
+
+Tayyor belgisi: terminaldagi savol Gemini dan javob olsa.
+
+
+Bosqich 8 — Telefonda gaplashish
+--------------------------------
+Maqsad: telefonni qo'lga olib, S.I.A. bilan ovozda gaplashish.
+
+Qilamiz:
+- oddiy sahifa: bitta tugma, mikrofon, javob eshitiladi
+- orqada gemini-3.8-live
+- telefon va kompyuter bir Wi-Fi da, sahifa telefon brauzerida ochiladi
+- haqiqiy telefon raqamiga qo'ng'iroq shu bosqichda yo'q
+
+YouTube da qidir:
+- "Gemini Live API voice Python"
+- "getUserMedia microphone web audio"
+
+Tayyor belgisi: telefonda tugmani bosib gapirsang, ovozda javob kelsa.
+
+
+Bosqich 9 — Keyin
+-----------------
+Bulardan keragini tanlaymiz:
+- loyiha bo'yicha alohida xotira
+- kod bazasidan qidiruv (embedding), skill lar ko'payganda
+- haqiqiy qo'ng'iroq raqami (pullik, Twilio)
+
+
+Qoidalar
+--------
+- Kalitlar faqat .env da. .env git ga kirmaydi.
+- Skill fayllari qisqa bo'ladi. Uzun daftar modelni chalkashtiradi.
+- Yozish va buyruq: ko'rsatish, keyin ruxsat.
+- Har bosqich yashil bo'lguncha keyingisi boshlanmaydi.
+- Tushunmagan atama shu chatda oddiy tilda tushuntiriladi.
+
+
+Sinf — bolalarga dars va kod
+----------------------------
+Maqsad: SIA internetdagi sayt bo'lib, bolalar kod yozishni o'rganadi.
+Dars materiali Muhammadning D:\www\Projects dagi kodidan olinadi.
+Model boshida ochiq model (Qwen-Coder), keyinroq o'z ma'lumoti bilan SIA ga aylanadi.
+
+Veyon o'z joyida qoladi: ekran, qulf, masofadan boshqarish.
+SIA vazifani, kodni va qayerda qiynalayotganini ko'radi.
+Butun disk, parol va shaxsiy chat SIA ga kirmaydi.
+
+Sizniki bo'ladigan narsalar:
+- proksi (modelni almashtirish bir joydan)
+- qoidalar va o'qituvchi rejimi
+- yig'ilgan savol va yaxshi javoblar
+Keyinroq o'qitilgan model ham sizniki: yuklab olinadi, nomi SIA, istalgan serverga ko'chadi.
+
+Bolalar sahifasi:
+- VS Code ko'rinishidagi muharrir, fayllar, terminal, yon panelda SIA
+- Har bolaga alohida to'liq VS Code ochilmaydi. 24 ta og'ir jarayon sinf serveriga sig'maydi
+- «Ha» tayyor yamoqni faylga yozadi. Shu qadam modelga bormaydi, token ketmaydi
+- Keyingi yordam so'ralganda yangi so'rov ketadi
+
+Yordam tartibi:
+1. Savol bilan yo'l ko'rsatish
+2. Keyingi bitta qadam
+3. Kichik parcha
+To'liq yechim faqat o'qituvchi ruxsat berganda.
+
+Qiynalish belgisi: bir xil xato qayta chiqsa, uzoq jim tursa,
+bir joydan ko'p yordam so'rasa, tekshiruv yiqilsa.
+O'qituvchi sahifasida: kim, qaysi mavzu, oxirgi xato, so'nggi yozuv vaqti.
+
+Loyiha kodi darsga shunday kiradi:
+- Serverga butun Projects papkasi qo'yilmaydi
+- O'qituvchi darsga 1–3 ta faylni o'zi belgilaydi
+- .env, kalit, node_modules, mijoz ma'lumoti darsga kirmaydi
+- Darsdan oldin sirlar o'chiriladi, serverga faqat shu parcha nusxasi ketadi
+
+Aqlliroq qilish, shu tartibda:
+1. RAG. Dars matni, mavzu va belgilangan kod parchalari javobga qo'shiladi.
+   Arzon, darhol. Model shu materialga tayanadi.
+2. Fine-tuning. Eng yaxshi savol-javoblar yig'ilgach, Together yoki Fireworks da
+   qo'shimcha o'qitish. Natija yuklab olinadi va proksi shu modelga qaraydi.
+   Umumiy fikrlash kuchi keskin oshmaydi. Uslub va dars mavzusi moslashadi.
+3. Yangi ochiq asos model chiqsa, o'sha ma'lumot bilan qayta o'qitiladi.
+
+Ma'lumot:
+- Saqlanadi: mavzu, xato matni, savol, javob, o'qituvchi bahosi
+- Saqlanmaydi: ism-familiya, parol, shaxsiy chat
+- Ota-onaga aytiladi: bolaning savollari modelni o'qitishda ishlatilishi mumkin
+
+Server:
+- Bitta jarayon, bolalar brauzerdan kiradi
+- Hisob o'qituvchi ochadi. Kalit faqat serverdagi .env da
+- Har bola uchun chek: daqiqasiga va darsiga so'rov soni
+- Bazasi SQLite. 24 bola uchun yetarli
+- Internetga qo'yish 4-qadam. Undan oldin bir kompyuterda ishlashi shart
+
+Pul:
+- Bepul Gemini sinfga yetmaydi (kuniga taxminan 500 so'rov, bitta loyiha)
+- Birinchi miya: ochiq coder modelining API si
+- «Ha» mahalliy bo'lgani uchun har tasdiq pul yemaydi
+- Qisqa yo'l-yo'riq arzon. Har qadamda butun loyihani yuborish qimmat
+
+Hozirgi Telegram yordamchisi sinf saytidan alohida qoladi.
+Bolalar Muhammadning shaxsiy Telegramiga ulanmaydi.
+
+Sinf qadamlari
+--------------
+[x] S1. Proksi, qoidalar, jurnal. Model bitta funksiya orqasida
+[x] S2. O'qituvchi: dars, bitta loyihadan fayl biriktirish, bola hisobi
+[x] S3. Bola: muharrir, yordam, «Ha» bilan yamoq
+[x] S4. Qiynalish ro'yxati
+[ ] S5. RAG — belgilangan dars parchalari
+[ ] S6. Internetdagi server, HTTPS, chek, zaxira nusxa
+[ ] S7. Fine-tuning, keyin yangi asos model
+
+Tayyor belgisi S3: bola vazifani ochadi, xato bo'yicha yo'l-yo'riq oladi,
+«Ha» desa fayl o'zgaradi va o'qituvchi shu urinishni ko'radi.
+
+
+Hozirgi holat
+-------------
+[x] 0. Muhit — venv va kutubxona. Ollama hali yo'q
+[x] 1. Oddiy suhbat — Gemini javob qaytardi
+[x] 2. Suhbat xotirasi — shu sessiya ichida oxirgi 20 xabar ketadi
+[ ] 3. Kod vositalari
+[ ] 4. Agent tsikli
+[ ] 5. Hard skill lar
+[ ] 6. Loyihada ishlash
+[x] 7. Gemini kalit — .env da, sinov o'tdi
+[ ] 8. Telefonda gaplashish
+[ ] 9. Keyin
+
+Hisob yordamchisi:
+Kimdir Muhammadning o'z Telegramiga yozsa, S.I.A. botda xabar beradi.
+Chat ochilmaydi, yuboruvchida xabar o'qilmagan qoladi.
+Muhammad "reply + /yoz matn" desa, javob uning akkauntidan ketadi.
+Buning uchun bir marta my.telegram.org dan API_ID va API_HASH, keyin telefon kodi.
+
+Sinov xonasi
+------------
+Rahbar: bitta xonada dars ishlasa, server beradi.
+Serverdan oldin shu kompyuterda bitta haqiqiy dars o'tadi.
+
+Sinovda ko'rsatiladi:
+- Har bola o'zi /kirish sahifasiga kiradi. Ism va parol oldindan beriladi.
+- Bitta HTML darsi. Muharrirda vazifa ochiladi.
+- Yordam: avval savol, keyin bitta qadam, keyin kichik parcha.
+- «Ha» tayyor parchani yozadi. Shu bosish modelga bormaydi.
+- O'qituvchi ekranida kim qiynalayotgani ko'rinadi.
+
+Sinovda ko'rsatilmaydi:
+- Veyon orqali brauzerni majburan ochish
+- O'zimiz o'qitgan model. U keyin, darsdan yig'ilgan savol-javob bilan
+- Telegram va ovoz
+
+Sinov kuni kompyuter yoniq turadi.
+Xonadagi bolalar http://192.168.0.101:8765/kirish ni ochadi.
+Buning uchun port 8765 ga Windows ruxsati kerak, administrator PowerShell da bir marta:
+
+    netsh advfirewall firewall add rule name="SIA sinf" dir=in action=allow protocol=TCP localport=8765 profile=private,domain
+
+Internet manzili zaxira. U kompyuter uxlasa o'chadi va keyin boshqa bo'ladi.
+Rahbarga doimiy manzil deb ko'rsatilmaydi.
+
+Darsdan oldin:
+- 24 ta hisob va parol
+- Bitta HTML vazifa, loyihadan sirli fayl emas
+- O'qituvchi sahifasi proektorda ochiq
+
+Darsdan keyin yoziladi: nechta kirdi, nechtasi yordam oldi, kim qiynaldi.
+Shu natija rahbarga ketadi.
+
+Server kelganda:
+- Ubuntu, 1 yadro, 2 GB xotira, ochiq IP, SSH. 24 bola uchun shu yetadi.
+- Shu dastur o'sha yerga ko'chadi. Kalit faqat serverdagi .env da.
+- Video karta hozir shart emas. Model o'qitish keyinroq, alohida xizmatda.
+
+Ko'rsatishdan o'rganish
+-----------------------
+Yarim mustaqillik: Muhammad bir marta ko'rsatadi, keyingi o'xshash ishni SIA o'zi bajaradi.
+Tuzatish keyingi safar qoidaga aylanadi. Og'ir ish har safar "ha" kutadi: qulf, ochish,
+o'chirish, yangi guruh, ballarni tozalash.
+
+1. Ko'nikma. "Shu ishni eslab qol" va tuzatish bitta qisqa qoidaga yoziladi.
+   Keyingi o'xshash holatda shu qoida o'qiladi, qayta so'ralmaydi.
+2. Namuna dars. Rejim, nima bloklandi, nima ruxsat shu terminalda yozib olinadi.
+   Keyingi darsda SIA shu ketma-ketlikni taklif qiladi. Xavfsiz qismni o'zi bajaradi:
+   holat, o'rin tekshiruvi, hisobot. Qulfni o'zi bosmaydi.
+3. Agent tsikli. Reja, harakat, natija. Xato bo'lsa to'xtaydi va aytadi.
+   Bir xil xato ikki marta chiqsa, yangi qoida yoziladi.
+4. O'sish chegarasi. Qoida faylda darhol ishlaydi. Modelni qayta o'qitish (S7)
+   ko'p darsdan keyin, ismsiz savol-javob bilan. Gap shu terminalda. Telegram keyinroq,
+   boshqa o'qituvchilar qo'shilganda.
+
+
+Jadval, sinf tarkibi va bilim
+-----------------------------
+Jadval saqlangan: data/timetable.json. Fan IT, o'qituvchi Allayev Muhammad, 16 soat.
+Shanba dam. Sinflar: 5T, 5X, 5Y, 5Z, 6X, 6Y, 7T, 7Z.
+Payshanba: 1-dars 7Z (08:30), 2-dars 7T (09:40), 3-dars 7T (10:50).
+
+Har sinfning bolalari data/rosters.json da. Hozir ro'yxatlar bo'sh.
+Muhammad ism bersa, shu sinfga yoziladi. SIA darsdan oldin shu ro'yxatni ochadi.
+
+Rasm kerak bo'lsa, faqat shu kompyuterda: data/photos/. Gitga va serverga chiqmaydi.
+Modelga rasm yuborilmaydi. Yuzni tanish faqat yozma rozilikdan keyin.
+Bilimni rasm emas, dars natijasi ko'rsatadi: to'g'ri javob, yordam soni, takroriy xato.
+Shu sinf va ism bo'yicha darsdan darsga solishtiriladi. classroom.db da qoladi.
+
+Tezlik uchun Railway ga yuklanmaydi. Sinf nazorati shu kompyuterda qoladi:
+Veyon, kamera va o'quvchi kompyuterlari faqat maktab tarmog'idan ko'rinadi.
+Doim yoqiladigan qism rahbar beradigan kichik Ubuntu serverga ko'chadi (S6).
+U yerga dars sayti va miya ketadi. Ro'yxat, rasm va kamera u yerga ketmaydi.
+
+O'quvchi chati (keyin)
+----------------------
+Har o'quvchi kompyuterida kichik chat oynasi. SIA bola bilan qisqa gaplashadi
+va biroz yordam beradi: avval savol, keyin bitta qadam, keyin kichik parcha.
+To'liq yechim yo'q. Chat dars boshlangandan keyin ochiladi. Hozir ochilmaydi.
+
+Dars terminali
+--------------
+Buyruq shu kompyuterdagi terminalda. "boshladik darsni" deguncha yangi sinfdan
+ism so'ralmaydi. Eski sinfning ismi va balli zaxiraga olinib, jonli ro'yxatdan o'chadi.
+
+Keyingi qadam: sinov darsi. HTML vazifa, 24 hisob, xona manzili. S5 va S7 shu darsdan keyin.
+Ro'yxatlar Muhammad ism berganda to'ldiriladi.

@@ -1,0 +1,20 @@
+{
+  "subject": "IT",
+  "teacher": "Allayev Muhammad",
+  "hours": 16,
+  "saturday": "dam olish",
+  "periods": [
+    {"n": 1, "time": "08:30-09:30"},
+    {"n": 2, "time": "09:40-10:40"},
+    {"n": 3, "time": "10:50-11:50"},
+    {"n": 4, "time": "12:00-13:00"}
+  ],
+  "week": {
+    "dushanba": ["7Z", "6X", "6Y", "5Z"],
+    "seshanba": ["5Z", "6Y", "5X", "5Y"],
+    "chorshanba": ["5T", "", "", ""],
+    "payshanba": ["7Z", "7T", "7T", ""],
+    "juma": ["5T", "6X", "5X", "5Y"]
+  },
+  "classes": ["5T", "5X", "5Y", "5Z", "6X", "6Y", "7T", "7Z"]
+}

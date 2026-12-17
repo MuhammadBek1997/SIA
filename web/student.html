@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIA dars</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.45 "Segoe UI", sans-serif; color: #1c1917; background: #f6f4f1; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 12px 16px; background: #1c1917; color: #fafaf9; }
+    header a { color: #fafaf9; }
+    main { display: grid; grid-template-columns: 1.4fr 0.8fr; min-height: calc(100vh - 52px); }
+    #editor, #fallback { min-height: calc(100vh - 52px); }
+    #fallback { width: 100%; border: 0; padding: 16px; font: 14px/1.5 ui-monospace, Consolas, monospace; background: #1e1e1e; color: #d4d4d4; resize: none; }
+    aside { padding: 16px; border-left: 1px solid #e7e5e4; background: #fff; }
+    label { display: block; font-size: 13px; margin: 12px 0 4px; }
+    input, textarea, select, button { font: inherit; }
+    input, textarea, select { width: 100%; padding: 8px; border: 1px solid #d6d3d1; border-radius: 8px; }
+    textarea { min-height: 72px; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    button { border: 0; border-radius: 8px; padding: 8px 12px; background: #1c1917; color: white; cursor: pointer; }
+    button.yes { background: #166534; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    #guide { white-space: pre-wrap; background: #f5f5f4; border-radius: 8px; padding: 12px; min-height: 72px; }
+    #status { min-height: 1.2em; color: #b91c1c; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <strong id="title">SIA</strong>
+    <span id="file"></span>
+  </header>
+  <main>
+    <div id="editor"></div>
+    <textarea id="fallback" spellcheck="false" hidden></textarea>
+    <aside>
+      <label for="question">Savol</label>
+      <textarea id="question" placeholder="Nimani tushunmayapman?"></textarea>
+      <label for="error">Xato matni</label>
+      <textarea id="error" placeholder="Terminaldagi xato, bo'lsa"></textarea>
+      <label for="step">Yordam qadami</label>
+      <select id="step">
+        <option value="1">1. Savol bilan yo'l</option>
+        <option value="2">2. Keyingi qadam</option>
+        <option value="3">3. Kichik parcha</option>
+      </select>
+      <div class="row">
+        <button id="help" type="button">Yordam</button>
+        <button id="yes" class="yes" type="button" disabled>Ha</button>
+      </div>
+      <p id="status"></p>
+      <div id="guide"></div>
+    </aside>
+  </main>
+  <script>
+    const token = location.pathname.split("/").filter(Boolean)[1];
+    const lessonId = new URLSearchParams(location.search).get("dars");
+    const editorHost = document.querySelector("#editor");
+    const fallback = document.querySelector("#fallback");
+    const status = document.querySelector("#status");
+    let monacoEditor = null;
+    let work = null;
+
+    function code() {
+      return monacoEditor ? monacoEditor.getValue() : fallback.value;
+    }
+    function setCode(value) {
+      if (monacoEditor) monacoEditor.setValue(value);
+      fallback.value = value;
+    }
+    function say(text, bad) {
+      status.textContent = text || "";
+      status.style.color = bad ? "#b91c1c" : "#166534";
+    }
+
+    async function load() {
+      const query = lessonId ? "?dars=" + encodeURIComponent(lessonId) : "";
+      const response = await fetch("/api/s/" + token + query);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Dars ochilmadi.");
+      work = data;
+      document.querySelector("#title").textContent = data.title;
+      document.querySelector("#file").textContent = data.filename;
+      document.querySelector("#guide").textContent = data.guide || "Yordam shu yerda chiqadi.";
+      document.querySelector("#yes").disabled = !data.proposal;
+      setCode(data.content || "");
+      startEditor(data.filename);
+    }
+
+    function startEditor(filename) {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js";
+      script.onload = () => {
+        window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
+        window.require(["vs/editor/editor.main"], () => {
+          const kind = filename.endsWith(".py") ? "python" : filename.endsWith(".js") ? "javascript" : "plaintext";
+          editorHost.hidden = false;
+          fallback.hidden = true;
+          monacoEditor = window.monaco.editor.create(editorHost, {
+            value: fallback.value,
+            language: kind,
+            theme: "vs-dark",
+            fontSize: 14,
+            minimap: { enabled: false },
+            automaticLayout: true
+          });
+        });
+      };
+      script.onerror = () => {
+        editorHost.hidden = true;
+        fallback.hidden = false;
+      };
+      document.body.appendChild(script);
+    }
+
+    async function post(path, payload) {
+      const response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "So'rov bajarilmadi.");
+      return data;
+    }
+
+    document.querySelector("#help").addEventListener("click", async () => {
+      say("Yozayapman...");
+      try {
+        const data = await post("/api/s/" + token + "/help", {
+          lesson_id: work.lesson_id,
+          question: document.querySelector("#question").value,
+          error: document.querySelector("#error").value,
+          code: code(),
+          step: Number(document.querySelector("#step").value)
+        });
+        document.querySelector("#guide").textContent = data.guide;
+        document.querySelector("#yes").disabled = !data.proposal;
+        say(data.proposal ? "Parcha tayyor. Ha bossang, faylga yoziladi." : "Yo'l ko'rsatildi.");
+      } catch (error) {
+        say(error.message, true);
+      }
+    });
+
+    document.querySelector("#yes").addEventListener("click", async () => {
+      try {
+        const data = await post("/api/s/" + token + "/apply", { lesson_id: work.lesson_id });
+        setCode(data.content);
+        document.querySelector("#yes").disabled = true;
+        say("Parcha faylga yozildi.");
+      } catch (error) {
+        say(error.message, true);
+      }
+    });
+
+    load().catch((error) => say(error.message, true));
+  </script>
+</body>
+</html>
