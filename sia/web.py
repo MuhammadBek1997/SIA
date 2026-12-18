@@ -2,6 +2,8 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
+import threading
 import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -32,7 +34,10 @@ from sia.store import (
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDENT_PAGE = os.path.join(ROOT, "web", "student.html")
 HELP_LIMIT = 20
+FLASH_LIMIT = 50
 _hits: dict[str, list[float]] = {}
+_flash: dict[str, dict[str, str]] = {}
+_flash_lock = threading.Lock()
 
 
 def teacher_password() -> str:
@@ -58,6 +63,20 @@ def teacher_cookie(headers: str) -> bool:
 def signed_cookie() -> str:
     mac = hmac.new(teacher_password().encode(), b"ok", hashlib.sha256).hexdigest()
     return f"ok.{mac}"
+
+
+def put_flash(data: dict[str, str]) -> str:
+    key = secrets.token_urlsafe(12)
+    with _flash_lock:
+        while len(_flash) >= FLASH_LIMIT:
+            _flash.pop(next(iter(_flash)))
+        _flash[key] = data
+    return key
+
+
+def take_flash(key: str) -> dict[str, str]:
+    with _flash_lock:
+        return _flash.pop(key, None) or {}
 
 
 def allow_help(token: str) -> bool:
@@ -185,14 +204,8 @@ class App(BaseHTTPRequestHandler):
         name = _clean(self._form().get("name", ""), "Ism kerak.")
         with session() as conn:
             student, password = create_student(conn, name)
-        self._redirect(
-            "/teacher?ok=student&name="
-            + quote(name)
-            + "&code="
-            + quote(password)
-            + "&token="
-            + quote(str(student["token"]))
-        )
+        key = put_flash({"name": name, "code": password, "token": str(student["token"])})
+        self._redirect("/teacher?ok=student&f=" + quote(key))
 
     def _reset_student(self) -> None:
         if not self._need_teacher():
@@ -203,7 +216,8 @@ class App(BaseHTTPRequestHandler):
             raise ValueError("O'quvchini tanlang.") from error
         with session() as conn:
             name, password = reset_password(conn, student_id)
-        self._redirect("/teacher?ok=student&name=" + quote(name) + "&code=" + quote(password))
+        key = put_flash({"name": name, "code": password})
+        self._redirect("/teacher?ok=student&f=" + quote(key))
 
     def _student_login(self) -> None:
         if not allow_help("login:" + self.client_address[0]):
@@ -322,7 +336,8 @@ class App(BaseHTTPRequestHandler):
             students = list(conn.execute("SELECT * FROM students ORDER BY id DESC"))
             rows = class_rows(conn)
         host = self.headers.get("Host", "127.0.0.1:8765")
-        token = args.get("token", [""])[0]
+        flash = take_flash(args.get("f", [""])[0])
+        token = flash.get("token", "")
         link = f"http://{host}/s/{token}" if token else ""
         notice = args.get("msg", [""])[0] if args.get("ok", [""])[0] == "err" else ""
         self._html(
@@ -330,8 +345,8 @@ class App(BaseHTTPRequestHandler):
                 args.get("ok", [""])[0],
                 notice,
                 link,
-                args.get("name", [""])[0],
-                args.get("code", [""])[0],
+                flash.get("name", ""),
+                flash.get("code", ""),
                 lessons,
                 students,
                 rows,

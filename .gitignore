@@ -6,6 +6,7 @@ data/standing.json
 data/last_sender.json
 data/character.json
 data/lesson_journal.jsonl
+data/lesson_journal.json
 data/classroom.db
 data/rosters.json
 data/rosters-*.json

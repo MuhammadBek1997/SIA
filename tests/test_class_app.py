@@ -101,7 +101,15 @@ class WebFlowTest(unittest.TestCase):
         student_page = opener.open(
             urllib.request.Request(base + "/students", data=b"name=Ali", method="POST")
         )
-        token = parse_qs(urlparse(student_page.geturl()).query)["token"][0]
+        landed = student_page.geturl()
+        query = parse_qs(urlparse(landed).query)
+        self.assertNotIn("code", query)
+        self.assertNotIn("token", query)
+        html = student_page.read().decode("utf-8")
+        self.assertIn("paroli:", html)
+        token = html.split("/s/", 1)[1].split("'", 1)[0]
+        again = opener.open(landed).read().decode("utf-8")
+        self.assertNotIn("paroli:", again)
         opener.open(
             urllib.request.Request(
                 base + "/assign",

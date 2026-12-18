@@ -91,11 +91,6 @@ def _owner_id() -> int | None:
     return None
 
 
-def _save_owner(user_id: int) -> None:
-    OWNER_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OWNER_PATH.write_text(str(user_id), encoding="utf-8")
-
-
 def _load_offset() -> int:
     if not OFFSET_PATH.exists():
         return 0
@@ -182,6 +177,11 @@ def main() -> None:
         _call(http, "deleteWebhook", drop_pending_updates=False)
         print(f"S.I.A. Telegramda: @{me.get('username')}. To'xtatish: Ctrl+C", flush=True)
         print(start_watcher(), flush=True)
+        if _owner_id() is None:
+            print(
+                "Diqqat: TELEGRAM_OWNER_ID yozilmagan. Bot hech kimni ega deb tanimaydi.",
+                flush=True,
+            )
         last_sender: dict[str, int | str] = load_sender()
         open_list: list[dict] = []
         reply_targets: dict[int, int] = {}
@@ -309,8 +309,13 @@ def main() -> None:
                 chat_id = int(chat["id"])
                 owner = _owner_id()
                 if owner is None:
-                    _save_owner(user_id)
-                    owner = user_id
+                    _send(
+                        http,
+                        chat_id,
+                        "Bot hali sozlanmagan. Egasi o'z ID sini .env dagi "
+                        f"TELEGRAM_OWNER_ID ga yozadi. Sizning ID: {user_id}",
+                    )
+                    continue
                 text = (message.get("text") or "").strip()
                 if not text:
                     _send(http, chat_id, "Hozircha faqat matn. Ovozli xabar keyinroq.")
