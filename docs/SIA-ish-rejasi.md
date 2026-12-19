@@ -1,6 +1,6 @@
 # S.I.A — ish rejasi
 
-Sana: 18.12.2026. Asos: `docs\SIA-umumiy-tz.md`.
+Sana: 18.12.2026. Asos: `docs\SIA-umumiy-tz.md`. Kod qanday quriladi: `docs\SIA-kodlash-rejasi.md` (K0–K7).
 
 ## 0. Faraz va shartlar
 
