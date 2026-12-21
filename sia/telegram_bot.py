@@ -22,6 +22,7 @@ from sia.nazorat import (
     owner_control,
     watch_unlock,
 )
+from sia.replies import UNKNOWN, ReplyBook, Target, resolve_target
 from sia.standing import (
     clear_all,
     clear_person,
@@ -111,10 +112,15 @@ def _lesson_text(text: str) -> str | None:
     return None
 
 
-def _send(http: httpx.Client, chat_id: int, text: str) -> None:
+def _send(http: httpx.Client, chat_id: int, text: str) -> list[int]:
+    """Send text in pieces. Returns the message ids, so replies to them can be traced back."""
     chunk = text.strip() or "Bo'sh javob."
+    ids: list[int] = []
     for start in range(0, len(chunk), 4000):
-        _call(http, "sendMessage", chat_id=chat_id, text=chunk[start : start + 4000])
+        result = _call(http, "sendMessage", chat_id=chat_id, text=chunk[start : start + 4000])
+        if isinstance(result, dict) and isinstance(result.get("message_id"), int):
+            ids.append(result["message_id"])
+    return ids
 
 
 def _person_name(user: dict) -> str:
@@ -130,11 +136,13 @@ def _handle_client(
     owner: int,
     user: dict,
     text: str,
+    book: ReplyBook,
 ) -> None:
     user_id = int(user["id"])
     name = _person_name(user)
     username = user.get("username") or ""
     contact = upsert(user_id, name, username)
+    target = Target(user_id, name, "bot")
     label = f"@{username}" if username else name
     command = text.split(maxsplit=1)[0].split("@", 1)[0].lower()
     if command in {"/sinf", "/blok", "/och"}:
@@ -142,7 +150,7 @@ def _handle_client(
         return
     if command in {"/start", "/help"}:
         _send(http, user_id, "Yozing. Xabaringiz yetkaziladi.")
-        _send(http, owner, f"Yangi odam: {name} ({label}). Avtojavob o'chiq.")
+        book.remember(_send(http, owner, f"Yangi odam: {name} ({label}). Avtojavob o'chiq."), target)
         return
     history = histories.setdefault(user_id, [])
     history.append({"role": "user", "content": text})
@@ -151,7 +159,7 @@ def _handle_client(
         advice, reply = office_turn(gemini, history, bool(contact.get("auto")))
     except Exception:
         history.pop()
-        _send(http, owner, f"{name}: {text}\n\nMaslahat olinmadi. Yana urinib ko'ring.")
+        book.remember(_send(http, owner, f"{name}: {text}\n\nMaslahat olinmadi. Yana urinib ko'ring."), target)
         return
     note = f"{name} ({label}):\n{text}\n\nMaslahat: {advice}"
     if reply:
@@ -159,11 +167,11 @@ def _handle_client(
             _send(http, user_id, reply)
         except RuntimeError:
             history.pop()
-            _send(http, owner, note + "\n\nJavob yuborilmadi.")
+            book.remember(_send(http, owner, note + "\n\nJavob yuborilmadi."), target)
             return
         history.append({"role": "assistant", "content": reply})
         note += f"\n\nJavob yuborildi: {reply}"
-    _send(http, owner, note)
+    book.remember(_send(http, owner, note), target)
 
 
 def main() -> None:
@@ -184,8 +192,7 @@ def main() -> None:
             )
         last_sender: dict[str, int | str] = load_sender()
         open_list: list[dict] = []
-        reply_targets: dict[int, int] = {}
-        reply_names: dict[int, str] = {}
+        book = ReplyBook()
         notes: list[tuple[int, str, list | None]] = []
         notes_lock = threading.Lock()
 
@@ -220,7 +227,10 @@ def main() -> None:
                             last_sender["id"] = open_list[0]["user_id"]
                             last_sender["name"] = open_list[0]["name"]
                             save_sender(int(open_list[0]["user_id"]), str(open_list[0]["name"]))
-                        _send(http, owner_now, format_unread(open_list))
+                        sent_ids = _send(http, owner_now, format_unread(open_list))
+                        if len(open_list) == 1:
+                            only = open_list[0]
+                            book.remember(sent_ids, Target(int(only["user_id"]), str(only["name"])))
                         continue
                     last_sender["id"] = item["user_id"]
                     last_sender["name"] = item["name"]
@@ -257,12 +267,15 @@ def main() -> None:
                             except Exception:
                                 sent_text = standing
                         enqueue_reply(int(item["user_id"]), sent_text)
-                    note = format_unread(open_list)
+                    note = f"Yangi xabar: {item['name']}\n\n" + format_unread(open_list)
                     if sent_text:
                         note += f"\n\n{item['name']} ga yubordim: {sent_text}"
                     if action == "stop":
                         note += "\nTinimsiz yozgani uchun to'xtadim."
-                    _send(http, owner_now, note)
+                    book.remember(
+                        _send(http, owner_now, note),
+                        Target(int(item["user_id"]), str(item["name"])),
+                    )
             updates = _call(http, "getUpdates", offset=offset, timeout=5)
             for update in updates or []:
                 offset = update["update_id"] + 1
@@ -321,7 +334,7 @@ def main() -> None:
                     _send(http, chat_id, "Hozircha faqat matn. Ovozli xabar keyinroq.")
                     continue
                 if user_id != owner:
-                    _handle_client(http, gemini, histories, owner, user, text)
+                    _handle_client(http, gemini, histories, owner, user, text, book)
                     continue
                 history = histories.setdefault(chat_id, [])
                 command = text.split(maxsplit=1)[0].split("@", 1)[0].lower()
@@ -403,17 +416,26 @@ def main() -> None:
                 if command == "/yoz":
                     body = text.split(maxsplit=1)[1].strip() if " " in text else ""
                     replied = (message.get("reply_to_message") or {}).get("message_id")
-                    target = reply_targets.get(int(replied)) if replied else None
-                    if target is None:
-                        target = last_sender.get("id")
-                    if not body or not target:
-                        _send(http, chat_id, "Kimga yozishni tanla: kelgan xabar ustiga reply qilib /yoz matn")
+                    target = resolve_target(book, replied, open_list)
+                    if isinstance(target, str):
+                        _send(http, chat_id, target)
+                        continue
+                    if not body:
+                        _send(http, chat_id, "Matn kerak: xabar ustiga reply qilib /yoz matn")
+                        continue
+                    if target.route == "bot":
+                        try:
+                            _send(http, target.user_id, body)
+                        except RuntimeError:
+                            _send(http, chat_id, f"{target.name} ga yetmadi.")
+                            continue
+                        _send(http, chat_id, f"{target.name} ga bot orqali yubordim.")
                         continue
                     if not is_ready():
                         _send(http, chat_id, "Hisob hali ulanmagan. Avval bir marta login qilinadi.")
                         continue
-                    enqueue_reply(int(target), body)
-                    _send(http, chat_id, "Yubordim. Xabar o'qilgan qilinmadi.")
+                    enqueue_reply(target.user_id, body)
+                    _send(http, chat_id, f"{target.name} ga yubordim. Xabar o'qilgan qilinmadi.")
                     continue
                 if command == "/reset":
                     histories[chat_id] = []
@@ -480,9 +502,17 @@ def main() -> None:
                 if order is not None:
                     kind, phrase = order
                     replied = (message.get("reply_to_message") or {}).get("message_id")
-                    target = reply_targets.get(int(replied)) if replied else last_sender.get("id")
-                    target_name = reply_names.get(int(replied), "") if replied else ""
-                    target_name = target_name or str(last_sender.get("name") or "oxirgi odam")
+                    target = last_sender.get("id")
+                    target_name = str(last_sender.get("name") or "oxirgi odam")
+                    if replied and kind not in {"stop_all", "all"}:
+                        found = book.lookup(int(replied))
+                        if found is None:
+                            _send(http, chat_id, UNKNOWN)
+                            continue
+                        if found.route == "bot":
+                            _send(http, chat_id, f"{found.name} botga yozgan. Javob: reply qilib /yoz matn")
+                            continue
+                        target, target_name = found.user_id, found.name
                     if kind == "stop_all":
                         clear_all()
                         _send(http, chat_id, "Avtojavob to'xtadi. Hech kimga o'zim yozmayman.")
