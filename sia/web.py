@@ -1,7 +1,10 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
+import secrets
+import threading
 import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,8 +13,9 @@ from urllib.parse import parse_qs, quote, urlparse
 from dotenv import load_dotenv
 
 from sia.classroom import help_student
+from sia.core.log import mask_path, setup_logging
 from sia.files import read_lesson_file
-from sia.html_quiz import quiz_page
+from sia.html_quiz import QUESTIONS, check_answer, quiz_page
 from sia.store import (
     apply_proposal,
     assign,
@@ -20,19 +24,24 @@ from sia.store import (
     create_student,
     one_work,
     reset_password,
-    student_by_login,
     save_content,
     save_help,
+    save_quiz_answer,
     session,
-    student_by_token,
     stuck,
+    student_by_login,
+    student_by_token,
     works_for_student,
 )
 
+log = logging.getLogger("sia.web")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDENT_PAGE = os.path.join(ROOT, "web", "student.html")
 HELP_LIMIT = 20
+FLASH_LIMIT = 50
 _hits: dict[str, list[float]] = {}
+_flash: dict[str, dict[str, str]] = {}
+_flash_lock = threading.Lock()
 
 
 def teacher_password() -> str:
@@ -58,6 +67,20 @@ def teacher_cookie(headers: str) -> bool:
 def signed_cookie() -> str:
     mac = hmac.new(teacher_password().encode(), b"ok", hashlib.sha256).hexdigest()
     return f"ok.{mac}"
+
+
+def put_flash(data: dict[str, str]) -> str:
+    key = secrets.token_urlsafe(12)
+    with _flash_lock:
+        while len(_flash) >= FLASH_LIMIT:
+            _flash.pop(next(iter(_flash)))
+        _flash[key] = data
+    return key
+
+
+def take_flash(key: str) -> dict[str, str]:
+    with _flash_lock:
+        return _flash.pop(key, None) or {}
 
 
 def allow_help(token: str) -> bool:
@@ -123,6 +146,8 @@ class App(BaseHTTPRequestHandler):
                 self._apply(path)
             elif path.startswith("/api/s/") and path.endswith("/save"):
                 self._save(path)
+            elif path.startswith("/q/") and path.endswith("/answer"):
+                self._quiz_answer(path)
             else:
                 self._text(404, "Topilmadi")
         except ValueError as error:
@@ -131,7 +156,12 @@ class App(BaseHTTPRequestHandler):
             self._fail(str(error))
 
     def log_message(self, fmt: str, *args: object) -> None:
+        # The default log would print student tokens from /s/<token> links.
         return
+
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        method = self.command or "-"
+        log.info("%s %s %s %s", self.client_address[0], method, mask_path(self.path or ""), code)
 
     def _teacher(self) -> bool:
         return teacher_cookie(self.headers.get("Cookie", ""))
@@ -185,14 +215,8 @@ class App(BaseHTTPRequestHandler):
         name = _clean(self._form().get("name", ""), "Ism kerak.")
         with session() as conn:
             student, password = create_student(conn, name)
-        self._redirect(
-            "/teacher?ok=student&name="
-            + quote(name)
-            + "&code="
-            + quote(password)
-            + "&token="
-            + quote(str(student["token"]))
-        )
+        key = put_flash({"name": name, "code": password, "token": str(student["token"])})
+        self._redirect("/teacher?ok=student&f=" + quote(key))
 
     def _reset_student(self) -> None:
         if not self._need_teacher():
@@ -203,7 +227,8 @@ class App(BaseHTTPRequestHandler):
             raise ValueError("O'quvchini tanlang.") from error
         with session() as conn:
             name, password = reset_password(conn, student_id)
-        self._redirect("/teacher?ok=student&name=" + quote(name) + "&code=" + quote(password))
+        key = put_flash({"name": name, "code": password})
+        self._redirect("/teacher?ok=student&f=" + quote(key))
 
     def _student_login(self) -> None:
         if not allow_help("login:" + self.client_address[0]):
@@ -313,6 +338,23 @@ class App(BaseHTTPRequestHandler):
         except ValueError:
             self._text(404, "Savol topilmadi")
 
+    def _quiz_answer(self, path: str) -> None:
+        parts = [bit for bit in path.split("/") if bit]
+        if len(parts) != 3 or not parts[1].isdigit() or not 1 <= int(parts[1]) <= len(QUESTIONS):
+            self._json(404, {"error": "Savol topilmadi"})
+            return
+        number = int(parts[1])
+        body = self._json_body()
+        pick = body.get("pick")
+        if isinstance(pick, bool) or not isinstance(pick, int):
+            raise ValueError("Variant tanlanmadi.")
+        ticket = str(body.get("ticket") or "")
+        correct, answer = check_answer(number, ticket, pick)
+        question = QUESTIONS[number - 1][0]
+        with session() as conn:
+            save_quiz_answer(conn, number, question, answer, correct)
+        self._json(200, {"correct": correct})
+
     def _teacher_page(self, query: str) -> None:
         if not self._need_teacher():
             return
@@ -322,7 +364,8 @@ class App(BaseHTTPRequestHandler):
             students = list(conn.execute("SELECT * FROM students ORDER BY id DESC"))
             rows = class_rows(conn)
         host = self.headers.get("Host", "127.0.0.1:8765")
-        token = args.get("token", [""])[0]
+        flash = take_flash(args.get("f", [""])[0])
+        token = flash.get("token", "")
         link = f"http://{host}/s/{token}" if token else ""
         notice = args.get("msg", [""])[0] if args.get("ok", [""])[0] == "err" else ""
         self._html(
@@ -330,8 +373,8 @@ class App(BaseHTTPRequestHandler):
                 args.get("ok", [""])[0],
                 notice,
                 link,
-                args.get("name", [""])[0],
-                args.get("code", [""])[0],
+                flash.get("name", ""),
+                flash.get("code", ""),
                 lessons,
                 students,
                 rows,
@@ -373,7 +416,8 @@ class App(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _fail(self, message: str) -> None:
-        if self.path.startswith("/api/"):
+        log.warning("%s %s: %s", self.command, mask_path(self.path or ""), message)
+        if self.path.startswith(("/api/", "/q/")):
             self._json(400, {"error": message})
             return
         self._redirect("/teacher?ok=err&msg=" + quote(message[:180]))
@@ -499,13 +543,13 @@ def _teacher_page(
         )
     link_html = f"<p>To'g'ridan-to'g'ri havola: <a href='{escape(link)}'>{escape(link)}</a></p>" if link else ""
     public = _public_base()
-    door = f"<p>Bolalar kirish sahifasi: <a href='{escape(public)}/kirish'>{escape(public)}/kirish</a></p>" if public else ""
-    lesson_options = "".join(
-        f"<option value='{row['id']}'>{escape(str(row['title']))}</option>" for row in lessons
+    door = (
+        f"<p>Bolalar kirish sahifasi: <a href='{escape(public)}/kirish'>{escape(public)}/kirish</a></p>"
+        if public
+        else ""
     )
-    student_options = "".join(
-        f"<option value='{row['id']}'>{escape(str(row['name']))}</option>" for row in students
-    )
+    lesson_options = "".join(f"<option value='{row['id']}'>{escape(str(row['title']))}</option>" for row in lessons)
+    student_options = "".join(f"<option value='{row['id']}'>{escape(str(row['name']))}</option>" for row in students)
     body = []
     for row in rows:
         mark = "qiynalyapti" if stuck(int(row["help_count"]), str(row["last_error"])) else "ishlayapti"
@@ -579,13 +623,22 @@ def _public_base() -> str:
     return ""
 
 
+class LoggingServer(ThreadingHTTPServer):
+    def handle_error(self, request: object, client_address: tuple[str, int]) -> None:
+        log.exception("So'rovni bajarishda kutilmagan xato (%s)", client_address[0])
+
+
 def main() -> None:
     load_dotenv()
+    setup_logging("web")
     teacher_password()
     port = int(os.environ.get("SIA_PORT", "8765"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), App)
-    print(f"SIA sinf: http://127.0.0.1:{port}/teacher", flush=True)
-    server.serve_forever()
+    server = LoggingServer(("0.0.0.0", port), App)
+    log.info("SIA sinf: http://127.0.0.1:%s/teacher", port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log.info("Veb server to'xtatildi.")
 
 
 if __name__ == "__main__":

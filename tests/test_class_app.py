@@ -5,12 +5,12 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from sia.files import read_lesson_file
 from sia.store import apply_proposal, assign, connect, create_lesson, create_student, one_work
 from sia.web import App
-from http.server import ThreadingHTTPServer
 
 
 class FileGuardTest(unittest.TestCase):
@@ -92,16 +92,22 @@ class WebFlowTest(unittest.TestCase):
         opener.open(
             urllib.request.Request(
                 base + "/lessons",
-                data="title=List&topic=list&task=append&file=lesson.py".encode(),
+                data=b"title=List&topic=list&task=append&file=lesson.py",
                 method="POST",
             )
         )
         from urllib.parse import parse_qs, urlparse
 
-        student_page = opener.open(
-            urllib.request.Request(base + "/students", data=b"name=Ali", method="POST")
-        )
-        token = parse_qs(urlparse(student_page.geturl()).query)["token"][0]
+        student_page = opener.open(urllib.request.Request(base + "/students", data=b"name=Ali", method="POST"))
+        landed = student_page.geturl()
+        query = parse_qs(urlparse(landed).query)
+        self.assertNotIn("code", query)
+        self.assertNotIn("token", query)
+        html = student_page.read().decode("utf-8")
+        self.assertIn("paroli:", html)
+        token = html.split("/s/", 1)[1].split("'", 1)[0]
+        again = opener.open(landed).read().decode("utf-8")
+        self.assertNotIn("paroli:", again)
         opener.open(
             urllib.request.Request(
                 base + "/assign",

@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from sia.classroom import present, system_for
-from sia.store import connect, hash_password, password_matches
 from sia.journal import read_rows, record
+from sia.store import connect, hash_password, password_matches
 
 
 class ClassroomRulesTest(unittest.TestCase):

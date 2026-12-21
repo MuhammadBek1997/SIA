@@ -4,7 +4,7 @@ import os
 import secrets
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +67,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
             FOREIGN KEY (student_id) REFERENCES students(id),
             FOREIGN KEY (lesson_id) REFERENCES lessons(id)
         );
+        CREATE TABLE IF NOT EXISTS quiz_answers (
+            id INTEGER PRIMARY KEY,
+            computer INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            correct INTEGER NOT NULL,
+            at TEXT NOT NULL
+        );
         """
     )
     columns = {row[1] for row in conn.execute("PRAGMA table_info(students)")}
@@ -85,7 +93,7 @@ def session():
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def create_lesson(
@@ -312,5 +320,13 @@ def save_control_event(
         VALUES (?, ?, ?, ?, ?, ?)
         """,
         (node_id, at, kind[:24], ip[:64], student_name[:40], detail[:80]),
+    )
+    conn.commit()
+
+
+def save_quiz_answer(conn: sqlite3.Connection, computer: int, question: str, answer: str, correct: bool) -> None:
+    conn.execute(
+        "INSERT INTO quiz_answers (computer, question, answer, correct, at) VALUES (?, ?, ?, ?, ?)",
+        (int(computer), question[:200], answer[:200], 1 if correct else 0, now()),
     )
     conn.commit()

@@ -1,0 +1,9 @@
+# Testlar va lint uchun (CI ham shuni o'rnatadi).
+-r requirements.lock
+pytest==9.2.0
+ruff==0.17.8
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+colorama==0.4.6; sys_platform == "win32"

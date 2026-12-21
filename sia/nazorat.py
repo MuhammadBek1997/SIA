@@ -3,17 +3,20 @@ import os
 import re
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 
 OFFLINE = "Nazorat serveri javob bermayapti."
 DEFAULT_URL = "http://127.0.0.1:3010"
 TIMEOUT = 5.0
-DEFAULT_HOSTS = Path(r"C:\Users\Muhammad\html-quiz\hosts.json")
-OFFSET_FILE = Path(__file__).resolve().parents[1] / "data" / "nazorat_offset.txt"
+DATA = Path(__file__).resolve().parents[1] / "data"
+# NAZORAT_HOSTS bo'sh bo'lsa: data\hosts.json (Node'dagi hosts.json nusxasi).
+DEFAULT_HOSTS = DATA / "hosts.json"
+OFFSET_FILE = DATA / "nazorat_offset.txt"
 IP_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 
 
@@ -90,6 +93,12 @@ class NazoratClient:
     def deny(self, ip: str) -> dict[str, Any]:
         return self._post("/api/admin/deny", {"ip": ip})
 
+    def start_class(self) -> dict[str, Any]:
+        return self._post("/api/admin/start-class", {})
+
+    def seats_moved(self) -> dict[str, Any]:
+        return self._post("/api/admin/seats-moved", {})
+
 
 def summarize(payload: dict[str, Any]) -> str:
     rows = payload.get("rows")
@@ -110,10 +119,7 @@ def summarize(payload: dict[str, Any]) -> str:
     config = payload.get("config")
     watching = isinstance(config, dict) and config.get("camWatch") is True
     camera = "yoqilgan" if watching else "o'chirilgan"
-    return (
-        f"{online}/{len(rows)} ulangan. Bloklangan: {locked}. "
-        f"Ism kiritmagan: {unnamed}. Kamera kuzatuvi: {camera}."
-    )
+    return f"{online}/{len(rows)} ulangan. Bloklangan: {locked}. Ism kiritmagan: {unnamed}. Kamera kuzatuvi: {camera}."
 
 
 def class_report(client: NazoratClient | None = None) -> str:
@@ -374,7 +380,7 @@ def collect_events(
             continue
         if node_id <= last:
             continue
-        when = datetime.fromtimestamp(max(stamp, 0) / 1000, timezone.utc).isoformat()
+        when = datetime.fromtimestamp(max(stamp, 0) / 1000, UTC).isoformat()
         save_control_event(
             conn,
             node_id=node_id,
@@ -445,10 +451,12 @@ def camera_prompts(
                 "text": f"{label}: {reason} ({sec} soniya). 1 daqiqa bloklaymizmi?",
                 "ip": ip,
                 "t": stamp,
-                "keyboard": [[
-                    {"text": "Ha, 1 daqiqa", "callback_data": f"cam:yes:{token}"},
-                    {"text": "Yo'q", "callback_data": f"cam:no:{token}"},
-                ]],
+                "keyboard": [
+                    [
+                        {"text": "Ha, 1 daqiqa", "callback_data": f"cam:yes:{token}"},
+                        {"text": "Yo'q", "callback_data": f"cam:no:{token}"},
+                    ]
+                ],
             }
         )
     return prompts

@@ -54,9 +54,7 @@ def similar_reply(client: genai.Client, meaning: str, incoming: str) -> str:
 def complete(client: genai.Client, history: list[dict[str, str]]) -> str:
     return _ask(
         client,
-        SYSTEM
-        + prompt_block()
-        + " Pastdagi suhbatning oxirgi gapiga javob ber. Tarixni qayta yozma.",
+        SYSTEM + prompt_block() + " Pastdagi suhbatning oxirgi gapiga javob ber. Tarixni qayta yozma.",
         history,
     )
 
@@ -77,9 +75,7 @@ def parse_office(text: str, auto: bool) -> tuple[str, str | None]:
     return advice, reply
 
 
-def office_turn(
-    client: genai.Client, history: list[dict[str, str]], auto: bool
-) -> tuple[str, str | None]:
+def office_turn(client: genai.Client, history: list[dict[str, str]], auto: bool) -> tuple[str, str | None]:
     system = (
         SYSTEM
         + prompt_block()

@@ -58,7 +58,4 @@ def prompt_block() -> str:
     if not items:
         return ""
     lines = "\n".join(f"- {item}" for item in items)
-    return (
-        "\nMuhammad o'rgatgan qoidalar. Ularga amal qil:\n"
-        f"{lines}\n"
-    )
+    return f"\nMuhammad o'rgatgan qoidalar. Ularga amal qil:\n{lines}\n"
