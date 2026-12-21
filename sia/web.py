@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 from sia.classroom import help_student
 from sia.files import read_lesson_file
-from sia.html_quiz import quiz_page
+from sia.html_quiz import QUESTIONS, check_answer, quiz_page
 from sia.store import (
     apply_proposal,
     assign,
@@ -24,6 +24,7 @@ from sia.store import (
     reset_password,
     student_by_login,
     save_content,
+    save_quiz_answer,
     save_help,
     session,
     student_by_token,
@@ -142,6 +143,8 @@ class App(BaseHTTPRequestHandler):
                 self._apply(path)
             elif path.startswith("/api/s/") and path.endswith("/save"):
                 self._save(path)
+            elif path.startswith("/q/") and path.endswith("/answer"):
+                self._quiz_answer(path)
             else:
                 self._text(404, "Topilmadi")
         except ValueError as error:
@@ -327,6 +330,23 @@ class App(BaseHTTPRequestHandler):
         except ValueError:
             self._text(404, "Savol topilmadi")
 
+    def _quiz_answer(self, path: str) -> None:
+        parts = [bit for bit in path.split("/") if bit]
+        if len(parts) != 3 or not parts[1].isdigit() or not 1 <= int(parts[1]) <= len(QUESTIONS):
+            self._json(404, {"error": "Savol topilmadi"})
+            return
+        number = int(parts[1])
+        body = self._json_body()
+        pick = body.get("pick")
+        if isinstance(pick, bool) or not isinstance(pick, int):
+            raise ValueError("Variant tanlanmadi.")
+        ticket = str(body.get("ticket") or "")
+        correct, answer = check_answer(number, ticket, pick)
+        question = QUESTIONS[number - 1][0]
+        with session() as conn:
+            save_quiz_answer(conn, number, question, answer, correct)
+        self._json(200, {"correct": correct})
+
     def _teacher_page(self, query: str) -> None:
         if not self._need_teacher():
             return
@@ -388,7 +408,7 @@ class App(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _fail(self, message: str) -> None:
-        if self.path.startswith("/api/"):
+        if self.path.startswith(("/api/", "/q/")):
             self._json(400, {"error": message})
             return
         self._redirect("/teacher?ok=err&msg=" + quote(message[:180]))
