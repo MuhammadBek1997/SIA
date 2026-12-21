@@ -27,6 +27,7 @@ from sia.store import (
     save_content,
     save_help,
     save_quiz_answer,
+    save_run,
     session,
     stuck,
     student_by_login,
@@ -146,6 +147,8 @@ class App(BaseHTTPRequestHandler):
                 self._apply(path)
             elif path.startswith("/api/s/") and path.endswith("/save"):
                 self._save(path)
+            elif path.startswith("/api/s/") and path.endswith("/run"):
+                self._run(path)
             elif path.startswith("/q/") and path.endswith("/answer"):
                 self._quiz_answer(path)
             else:
@@ -282,6 +285,21 @@ class App(BaseHTTPRequestHandler):
         with session() as conn:
             student = _must_student(conn, token)
             save_content(conn, int(student["id"]), int(body.get("lesson_id", 0)), str(body.get("code", ""))[:60_000])
+        self._json(200, {"ok": True})
+
+    def _run(self, path: str) -> None:
+        token = path.split("/")[3]
+        body = self._json_body()
+        with session() as conn:
+            student = _must_student(conn, token)
+            save_run(
+                conn,
+                int(student["id"]),
+                int(body.get("lesson_id", 0)),
+                content=str(body.get("code", ""))[:60_000],
+                ok=body.get("ok") is True,
+                output=str(body.get("output", ""))[:4000],
+            )
         self._json(200, {"ok": True})
 
     def _help(self, path: str) -> None:
@@ -495,6 +513,8 @@ def _public_work(row: object) -> dict[str, object]:
         "content": row["content"],
         "guide": row["guide"],
         "proposal": bool(row["proposal"]),
+        "run_ok": row["run_ok"],
+        "run_output": row["run_output"],
     }
 
 
@@ -554,17 +574,25 @@ def _teacher_page(
     for row in rows:
         mark = "qiynalyapti" if stuck(int(row["help_count"]), str(row["last_error"])) else "ishlayapti"
         code_link = f"/teacher/code/{row['student_id']}/{row['lesson_id']}"
+        if row["run_ok"] is None:
+            run = "—"
+        elif row["run_ok"]:
+            run = "ishladi"
+        else:
+            last = str(row["run_output"]).strip().splitlines()[-1:] or [""]
+            run = f"xato: {escape(last[0][:80])}"
         body.append(
             "<tr>"
             f"<td>{escape(str(row['name']))}</td>"
             f"<td>{escape(str(row['topic']))}</td>"
             f"<td>{mark}</td>"
+            f"<td>{run}</td>"
             f"<td>{int(row['help_count'])}</td>"
             f"<td>{escape(str(row['last_error']))}</td>"
             f"<td><a href='{code_link}'>kod</a></td>"
             "</tr>"
         )
-    table = "".join(body) or "<tr><td colspan='6'>Hali urinish yo'q.</td></tr>"
+    table = "".join(body) or "<tr><td colspan='7'>Hali urinish yo'q.</td></tr>"
     return f"""<!DOCTYPE html>
 <meta charset="utf-8">
 <title>SIA o'qituvchi</title>
@@ -606,7 +634,7 @@ def _teacher_page(
 </form>
 <h2>Sinf</h2>
 <table>
-  <tr><th>O'quvchi</th><th>Mavzu</th><th>Holat</th><th>Yordam</th><th>Oxirgi xato</th><th></th></tr>
+  <tr><th>O'quvchi</th><th>Mavzu</th><th>Holat</th><th>Tekshiruv</th><th>Yordam</th><th>Oxirgi xato</th><th></th></tr>
   {table}
 </table>
 """

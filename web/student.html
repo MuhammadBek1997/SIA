@@ -24,6 +24,11 @@
     button:disabled { opacity: 0.45; cursor: default; }
     #guide { white-space: pre-wrap; background: #f5f5f4; border-radius: 8px; padding: 12px; min-height: 72px; }
     #status { min-height: 1.2em; color: #b91c1c; }
+    button.run { background: #1d4ed8; }
+    #saved { font-size: 13px; color: #78716c; align-self: center; }
+    #output { white-space: pre-wrap; font: 13px/1.45 ui-monospace, Consolas, monospace; background: #1c1917; color: #e7e5e4; border-radius: 8px; padding: 10px; min-height: 48px; max-height: 260px; overflow: auto; margin: 8px 0 0; }
+    #output.bad { color: #fca5a5; }
+    #preview { width: 100%; height: 260px; border: 1px solid #d6d3d1; border-radius: 8px; background: white; margin-top: 8px; }
     @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -36,10 +41,16 @@
     <div id="editor"></div>
     <textarea id="fallback" spellcheck="false" hidden></textarea>
     <aside>
+      <div class="row">
+        <button id="run" class="run" type="button">Tekshirish</button>
+        <span id="saved"></span>
+      </div>
+      <pre id="output">Kodni yozib, Tekshirish tugmasini bosing.</pre>
+      <iframe id="preview" sandbox="allow-scripts" title="Natija" hidden></iframe>
       <label for="question">Savol</label>
       <textarea id="question" placeholder="Nimani tushunmayapman?"></textarea>
       <label for="error">Xato matni</label>
-      <textarea id="error" placeholder="Terminaldagi xato, bo'lsa"></textarea>
+      <textarea id="error" placeholder="Tekshirishda xato chiqsa, o'zi shu yerga tushadi"></textarea>
       <label for="step">Yordam qadami</label>
       <select id="step">
         <option value="1">1. Savol bilan yo'l</option>
@@ -86,8 +97,148 @@
       document.querySelector("#guide").textContent = data.guide || "Yordam shu yerda chiqadi.";
       document.querySelector("#yes").disabled = !data.proposal;
       setCode(data.content || "");
+      lastSaved = data.content || "";
+      showLastRun(data);
       startEditor(data.filename);
     }
+
+    // --- Saqlash: kod o'zgargach 2 soniyada va sahifa yopilayotganda bazaga yoziladi. ---
+    const savedMark = document.querySelector("#saved");
+    let saveTimer = null;
+    let lastSaved = null;
+
+    function changed() {
+      savedMark.textContent = "";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(save, 2000);
+    }
+    async function save() {
+      if (!work) return;
+      const value = code();
+      if (value === lastSaved) return;
+      try {
+        await post("/api/s/" + token + "/save", { lesson_id: work.lesson_id, code: value });
+        lastSaved = value;
+        savedMark.textContent = "Saqlandi";
+      } catch (error) {
+        savedMark.textContent = "Saqlanmadi";
+      }
+    }
+    fallback.addEventListener("input", changed);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "hidden" || !work || code() === lastSaved) return;
+      const body = JSON.stringify({ lesson_id: work.lesson_id, code: code() });
+      navigator.sendBeacon("/api/s/" + token + "/save", body);
+    });
+
+    // --- Tekshirish: Python brauzerdagi alohida oqimda (Pyodide), HTML esa iframe ichida. ---
+    const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+    const RUN_LIMIT_MS = 10000;
+    const output = document.querySelector("#output");
+    const preview = document.querySelector("#preview");
+    const runButton = document.querySelector("#run");
+    let worker = null;
+
+    const WORKER_CODE = `
+      importScripts("${PYODIDE}pyodide.js");
+      const ready = loadPyodide({ indexURL: "${PYODIDE}" });
+      onmessage = async (event) => {
+        let py;
+        try { py = await ready; } catch (error) { postMessage({ ok: false, output: "Python yuklanmadi. Internetni tekshiring." }); return; }
+        const lines = [];
+        py.setStdout({ batched: (text) => lines.push(text) });
+        py.setStderr({ batched: (text) => lines.push(text) });
+        py.setStdin({ error: true });
+        const scope = py.globals.get("dict")();
+        try {
+          await py.runPythonAsync(event.data.code, { globals: scope });
+          postMessage({ ok: true, output: lines.join("\n") });
+        } catch (error) {
+          postMessage({ ok: false, output: lines.join("\n"), error: String(error.message || error) });
+        } finally {
+          scope.destroy();
+        }
+      };
+    `;
+
+    function newWorker() {
+      const url = URL.createObjectURL(new Blob([WORKER_CODE], { type: "text/javascript" }));
+      return new Worker(url);
+    }
+    function shortError(text, filename) {
+      const lines = String(text).trim().split("\n");
+      const start = lines.findIndex((line) => line.includes('File "<exec>"'));
+      const kept = start >= 0 ? ["Traceback (most recent call last):", ...lines.slice(start)] : lines.slice(-3);
+      let message = kept.join("\n").replaceAll("<exec>", filename);
+      if (message.includes("I/O error") || message.includes("OSError")) {
+        message += "\n\ninput() bu yerda ishlamaydi. Qiymatni kodning o'zida yozing.";
+      }
+      return message;
+    }
+    function runPython(source) {
+      const fresh = !worker;
+      if (fresh) worker = newWorker();
+      // The first run also downloads Python, so it gets more time.
+      const limit = fresh ? 60000 : RUN_LIMIT_MS;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          worker.terminate();
+          worker = null;
+          resolve({ ok: false, output: "Kod " + limit / 1000 + " soniyada tugamadi. Cheksiz sikl bo'lmasinmi?" });
+        }, limit);
+        worker.onmessage = (event) => {
+          clearTimeout(timer);
+          resolve(event.data);
+        };
+        worker.postMessage({ code: source });
+      });
+    }
+    function showOutput(ok, text) {
+      output.textContent = text || (ok ? "Kod ishladi. Hech narsa chiqmadi (print yo'q)." : "Xato.");
+      output.classList.toggle("bad", !ok);
+    }
+    function showLastRun(data) {
+      if (data.run_ok === null || data.run_ok === undefined) return;
+      showOutput(Boolean(data.run_ok), data.run_output);
+    }
+
+    runButton.addEventListener("click", async () => {
+      if (!work) return;
+      const source = code();
+      const name = work.filename.toLowerCase();
+      let ok;
+      let text;
+      runButton.disabled = true;
+      try {
+        if (name.endsWith(".py")) {
+          preview.hidden = true;
+          output.hidden = false;
+          output.classList.remove("bad");
+          output.textContent = worker ? "Ishlayapti..." : "Python yuklanmoqda (birinchi marta biroz vaqt oladi)...";
+          const result = await runPython(source);
+          ok = result.ok;
+          text = ok ? result.output : [result.output, shortError(result.error || "", work.filename)].filter(Boolean).join("\n");
+          showOutput(ok, text);
+          if (!ok) document.querySelector("#error").value = text.slice(-1500);
+        } else if (name.endsWith(".html") || name.endsWith(".htm")) {
+          output.hidden = true;
+          preview.hidden = false;
+          preview.srcdoc = source;
+          ok = true;
+          text = "";
+        } else {
+          showOutput(false, "Bu fayl turini hozircha tekshirib bo'lmaydi. Python (.py) yoki HTML (.html) kerak.");
+          return;
+        }
+        await post("/api/s/" + token + "/run", { lesson_id: work.lesson_id, code: source, ok: ok, output: text });
+        lastSaved = source;
+        savedMark.textContent = "Saqlandi";
+      } catch (error) {
+        say(error.message, true);
+      } finally {
+        runButton.disabled = false;
+      }
+    });
 
     function startEditor(filename) {
       const script = document.createElement("script");
@@ -95,7 +246,7 @@
       script.onload = () => {
         window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
         window.require(["vs/editor/editor.main"], () => {
-          const kind = filename.endsWith(".py") ? "python" : filename.endsWith(".js") ? "javascript" : "plaintext";
+          const kind = filename.endsWith(".py") ? "python" : filename.endsWith(".js") ? "javascript" : filename.endsWith(".html") ? "html" : "plaintext";
           editorHost.hidden = false;
           fallback.hidden = true;
           monacoEditor = window.monaco.editor.create(editorHost, {
@@ -106,6 +257,7 @@
             minimap: { enabled: false },
             automaticLayout: true
           });
+          monacoEditor.onDidChangeModelContent(changed);
         });
       };
       script.onerror = () => {

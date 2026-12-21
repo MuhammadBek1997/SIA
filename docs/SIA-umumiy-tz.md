@@ -162,6 +162,10 @@ Arxitektura qarorlari:
   - Qiynalish belgisi to'liq bo'lsin: bir xil xato qaytsa, uzoq jim tursa, ko'p yordam so'rasa, tekshiruv yiqilsa. Hozir faqat "3+ yordam yoki xato bor" hisoblanadi.
   - O'qituvchi jadvalida "oxirgi faollik" ustuni bo'lsin.
   - O'qituvchi loginiga urinishlar cheklovi va cookie muddati qo'shilsin.
+  - Bolaning kodi avtomatik saqlansin (hozir faqat «Yordam» bosilganda saqlanadi). Asl dars fayli hech qachon o'zgarmaydi.
+  - «Tekshirish» tugmasi: kod bola brauzerida ishga tushadi (Python — Pyodide, HTML — sahifa ko'rinishi), natija va xato bolaga ham, o'qituvchi jadvaliga ham chiqadi.
+  - Muharrir va Pyodide internetsiz ishlashi uchun serverning o'zidan berilsin.
+  - Keyinroq: o'qituvchi yozgan avtomatik tekshiruvlar va «Topshirdim» tugmasi; `input()` uchun qiymat kiritish maydoni.
 - Keyingi bosqichlar: S5 (RAG), S6 (server, HTTPS, zaxira nusxa), S7 (fine-tuning).
 
 ### 5.4 D — Sinf nazorati

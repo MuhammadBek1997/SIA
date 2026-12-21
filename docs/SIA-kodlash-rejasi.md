@@ -129,6 +129,9 @@ Mavjud `web.py` ichida qilinadi. Hozircha FastAPI'ga ko'chirilmaydi, chunki dars
 | K1-3 | `classroom/stuck.py`: qiynalish qoidalari alohida modulda (bir xil xato 2 marta, jimlik, 3+ yordam), testlar bilan | 0-3 |
 | K1-4 | O'qituvchi loginiga urinishlar cheklovi | 0-4 |
 | K1-5 | `/teacher/hisobot` va CSV | 0-5 |
+| K1-6 | Avtomatik saqlash: `student.html` kod o'zgargach `/api/s/<token>/save` ni chaqiradi, sahifa yopilayotganda `sendBeacon` | 0-10 |
+| K1-7 | "Tekshirish": Python Web Worker ichida Pyodide bilan (10 soniya muhlat, har safar toza o'zgaruvchilar), HTML `sandbox` li `iframe` da. `work` jadvaliga `run_ok`, `run_output`, `run_at`; `POST /api/s/<token>/run`; o'qituvchi jadvalida "Tekshiruv" ustuni | 0-11 |
+| K1-8 | Monaco va Pyodide'ni `web/static/` ga qo'yib, serverdan berish (CDN o'rniga) | 0-12 |
 
 ### K2 — Yadro qatlami (ish rejasidagi 1-bosqich bilan birga, 3 hafta)
 Eng muhim texnik bosqich: undan keyingi hamma narsa shu qatlam ustiga quriladi.

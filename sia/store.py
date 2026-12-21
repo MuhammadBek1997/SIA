@@ -80,6 +80,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
     columns = {row[1] for row in conn.execute("PRAGMA table_info(students)")}
     if "password_hash" not in columns:
         conn.execute("ALTER TABLE students ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
+    work_columns = {row[1] for row in conn.execute("PRAGMA table_info(work)")}
+    # Last "Tekshirish" run: NULL until the student runs the code once.
+    if "run_ok" not in work_columns:
+        conn.execute("ALTER TABLE work ADD COLUMN run_ok INTEGER")
+    if "run_output" not in work_columns:
+        conn.execute("ALTER TABLE work ADD COLUMN run_output TEXT NOT NULL DEFAULT ''")
+    if "run_at" not in work_columns:
+        conn.execute("ALTER TABLE work ADD COLUMN run_at TEXT NOT NULL DEFAULT ''")
     conn.commit()
 
 
@@ -238,6 +246,21 @@ def save_content(conn: sqlite3.Connection, student_id: int, lesson_id: int, cont
     conn.commit()
 
 
+def save_run(conn: sqlite3.Connection, student_id: int, lesson_id: int, *, content: str, ok: bool, output: str) -> None:
+    """Store the code and the result of the run made in the student's browser."""
+    stamp = now()
+    updated = conn.execute(
+        """
+        UPDATE work SET content = ?, run_ok = ?, run_output = ?, run_at = ?, updated_at = ?
+        WHERE student_id = ? AND lesson_id = ?
+        """,
+        (content, 1 if ok else 0, output, stamp, stamp, student_id, lesson_id),
+    )
+    if updated.rowcount != 1:
+        raise ValueError("Vazifa topilmadi.")
+    conn.commit()
+
+
 def save_help(
     conn: sqlite3.Connection,
     student_id: int,
@@ -290,7 +313,8 @@ def class_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
             """
             SELECT students.name, lessons.title, lessons.topic, work.help_count,
                    work.last_error, work.last_question, work.updated_at,
-                   work.student_id, work.lesson_id, work.content, lessons.starter
+                   work.student_id, work.lesson_id, work.content, lessons.starter,
+                   work.run_ok, work.run_output
             FROM work
             JOIN students ON students.id = work.student_id
             JOIN lessons ON lessons.id = work.lesson_id
