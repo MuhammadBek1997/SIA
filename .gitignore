@@ -13,6 +13,7 @@ data/rosters-*.json
 data/photos/
 data/intro-backup/
 data/faces.json
+data/hosts.json
 data/lesson_desk.log
 data/public_url.txt
 .tools/

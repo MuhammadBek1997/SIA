@@ -12,8 +12,10 @@ import httpx
 OFFLINE = "Nazorat serveri javob bermayapti."
 DEFAULT_URL = "http://127.0.0.1:3010"
 TIMEOUT = 5.0
-DEFAULT_HOSTS = Path(r"C:\Users\Muhammad\html-quiz\hosts.json")
-OFFSET_FILE = Path(__file__).resolve().parents[1] / "data" / "nazorat_offset.txt"
+DATA = Path(__file__).resolve().parents[1] / "data"
+# NAZORAT_HOSTS bo'sh bo'lsa: data\hosts.json (Node'dagi hosts.json nusxasi).
+DEFAULT_HOSTS = DATA / "hosts.json"
+OFFSET_FILE = DATA / "nazorat_offset.txt"
 IP_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 
 
@@ -89,6 +91,12 @@ class NazoratClient:
 
     def deny(self, ip: str) -> dict[str, Any]:
         return self._post("/api/admin/deny", {"ip": ip})
+
+    def start_class(self) -> dict[str, Any]:
+        return self._post("/api/admin/start-class", {})
+
+    def seats_moved(self) -> dict[str, Any]:
+        return self._post("/api/admin/seats-moved", {})
 
 
 def summarize(payload: dict[str, Any]) -> str:

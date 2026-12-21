@@ -1,10 +1,9 @@
 """Teacher terminal for the live class. Class talk stays on this computer."""
 
-import json
 import threading
 import time
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+
+from dotenv import load_dotenv
 
 from sia.nazorat import (
     NazoratClient,
@@ -16,35 +15,12 @@ from sia.nazorat import (
 )
 from sia.store import connect
 
-BASE = "http://127.0.0.1:3010/api/admin/"
 _pending: list[dict[str, str]] = []
 _pending_lock = threading.Lock()
 
 
-def _post(action: str) -> dict:
-    req = Request(
-        BASE + action,
-        data=b"{}",
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urlopen(req, timeout=8) as res:
-        body = json.loads(res.read().decode("utf-8"))
-    if not isinstance(body, dict):
-        raise RuntimeError("server")
-    return body
-
-
-def _get_data() -> dict:
-    with urlopen(BASE + "data", timeout=8) as res:
-        body = json.loads(res.read().decode("utf-8"))
-    if not isinstance(body, dict):
-        raise RuntimeError("server")
-    return body
-
-
-def _status() -> str:
-    data = _get_data()
+def _status(client: NazoratClient) -> str:
+    data = client.data()
     rows = data.get("rows")
     if not isinstance(rows, list):
         rows = []
@@ -72,8 +48,8 @@ def _count(row: dict, key: str) -> int:
     return int(value)
 
 
-def _conduct() -> str:
-    data = _get_data()
+def _conduct(client: NazoratClient) -> str:
+    data = client.data()
     rows = data.get("rows")
     if not isinstance(rows, list):
         rows = []
@@ -102,12 +78,11 @@ def _conduct() -> str:
     return "\n".join(lines)
 
 
-def _answer(yes: bool) -> str:
+def _answer(client: NazoratClient, yes: bool) -> str:
     with _pending_lock:
         if not _pending:
             return "So'rov yo'q."
         item = _pending.pop(0)
-    client = NazoratClient()
     if not yes:
         client.deny(item["ip"])
         return "Bloklanmadi."
@@ -116,8 +91,7 @@ def _answer(yes: bool) -> str:
     return "1 daqiqa bloklandi. Vaqti tugagach o'zi ochiladi."
 
 
-def _watch() -> None:
-    client = NazoratClient()
+def _watch(client: NazoratClient) -> None:
     hosts = load_hosts()
     seen: set[tuple[str, int]] = set()
     while True:
@@ -154,9 +128,11 @@ def _menu() -> None:
 
 
 def main() -> None:
+    load_dotenv()
+    client = NazoratClient()
     print("SIA dars terminali. Sinf haqida gap shu yerda. Raqamni yozing.", flush=True)
     print("Kamera so'rovi chiqsa: ha yoki yo'q.", flush=True)
-    threading.Thread(target=_watch, name="lesson-watch", daemon=True).start()
+    threading.Thread(target=_watch, args=(client,), name="lesson-watch", daemon=True).start()
     _menu()
     while True:
         try:
@@ -166,7 +142,7 @@ def main() -> None:
             break
         if line in {"ha", "yo'q", "yoq"}:
             try:
-                print(_answer(line == "ha"), flush=True)
+                print(_answer(client, line == "ha"), flush=True)
             except NazoratError:
                 print("Nazorat serveri javob bermayapti.", flush=True)
             continue
@@ -176,20 +152,20 @@ def main() -> None:
             continue
         try:
             if line in {"1", "darsni boshlash", "darsni boshlaymiz", "boshladik darsni"}:
-                _post("start-class")
+                client.start_class()
                 print("Tanishuv boshlandi. Qattiq nazorat yoqildi: oyna yopilsa ochiladi, YouTube bloklanadi.", flush=True)
             elif line in {"2", "joylar almashdi", "joy almashdi"}:
-                moved = _post("seats-moved")
+                moved = client.seats_moved()
                 known = moved.get("known")
                 print(f"Kameradan jimgina solishtiriladi. Almashgan bola o'z ishini ko'radi. Eslab qolingan: {known}.", flush=True)
             elif line in {"3", "holat"}:
-                print(_status(), flush=True)
+                print(_status(client), flush=True)
             elif line in {"5", "hulq"}:
-                print(_conduct(), flush=True)
+                print(_conduct(client), flush=True)
             else:
                 print("Raqam yozing.", flush=True)
                 _menu()
-        except (URLError, TimeoutError, RuntimeError, json.JSONDecodeError):
+        except NazoratError:
             print("Nazorat serveri javob bermayapti.", flush=True)
 
 
