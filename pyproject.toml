@@ -1,0 +1,36 @@
+[project]
+name = "sia"
+version = "0.1.0"
+description = "S.I.A: sinf yordamchisi, nazorat va Telegram bot"
+requires-python = ">=3.11"
+# Versiyasi qat'iy belgilangan ro'yxat: requirements.lock. Bu yerda faqat to'g'ridan-to'g'ri bog'liqliklar.
+dependencies = [
+    "google-genai",
+    "python-dotenv",
+    "telethon",
+    "httpx",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["sia", "sia.core"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["sia", "tests"]
+extend-exclude = [".tools", "data", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# Uzun satrlarni formatlovchi tartiblaydi; qolganlari foydalanuvchiga chiqadigan matnlar.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["sia"]

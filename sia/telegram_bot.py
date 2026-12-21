@@ -10,8 +10,8 @@ from dotenv import load_dotenv
 from sia.account import drain_inbox, enqueue_reply, is_ready, start_watcher
 from sia.character import decide
 from sia.chat import complete, make_client, office_turn, similar_reply
-from sia.core.log import setup_logging
 from sia.contacts import format_people, people, toggle, upsert
+from sia.core.log import setup_logging
 from sia.memory import forget, lessons, remember
 from sia.nazorat import (
     OFFLINE,
@@ -20,7 +20,6 @@ from sia.nazorat import (
     apply_control,
     camera_decision,
     class_report,
-    load_hosts,
     owner_control,
     watch_unlock,
 )
@@ -33,9 +32,9 @@ from sia.standing import (
     parse_choice,
     parse_order,
     parse_stop_number,
+    plain_phrase,
     rule_for,
     save_sender,
-    plain_phrase,
     set_default,
     set_person,
 )
@@ -303,8 +302,15 @@ def _run() -> None:
                     sender = callback.get("from") or {}
                     sender_id = int(sender.get("id") or 0)
                     owner_btn = _owner_id()
-                    decision = camera_decision(str(callback.get("data") or ""), owner_btn is not None and sender_id == owner_btn)
-                    _call(http, "answerCallbackQuery", callback_query_id=callback.get("id"), text=decision["text"] or "Qabul qilindi")
+                    decision = camera_decision(
+                        str(callback.get("data") or ""), owner_btn is not None and sender_id == owner_btn
+                    )
+                    _call(
+                        http,
+                        "answerCallbackQuery",
+                        callback_query_id=callback.get("id"),
+                        text=decision["text"] or "Qabul qilindi",
+                    )
                     if decision.get("lock") and owner_btn is not None:
                         try:
                             locked_text, watch = apply_control(
@@ -556,14 +562,22 @@ def _run() -> None:
                         continue
                     if kind == "all":
                         set_default(phrase)
-                        _send(http, chat_id, f"Kim yozsa, sening nomingdan shuni yozaman: {phrase}\nTo'xtatish: hammasini to'xtat")
+                        _send(
+                            http,
+                            chat_id,
+                            f"Kim yozsa, sening nomingdan shuni yozaman: {phrase}\nTo'xtatish: hammasini to'xtat",
+                        )
                         continue
                     if not target or not is_ready():
                         _send(http, chat_id, "Hali hech kim yozmagan. Kimdir yozgach, botga shunchaki bandman deb yoz.")
                         continue
                     set_person(int(target), phrase)
                     enqueue_reply(int(target), phrase)
-                    _send(http, chat_id, f"{target_name} ga yubordim: {phrase}\nKeyingi xabariga ham shuni yozaman. To'xtatish: to'xta")
+                    _send(
+                        http,
+                        chat_id,
+                        f"{target_name} ga yubordim: {phrase}\nKeyingi xabariga ham shuni yozaman. To'xtatish: to'xta",
+                    )
                     continue
                 short = plain_phrase(text)
                 if short:

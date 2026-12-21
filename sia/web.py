@@ -24,13 +24,13 @@ from sia.store import (
     create_student,
     one_work,
     reset_password,
-    student_by_login,
     save_content,
-    save_quiz_answer,
     save_help,
+    save_quiz_answer,
     session,
-    student_by_token,
     stuck,
+    student_by_login,
+    student_by_token,
     works_for_student,
 )
 
@@ -543,13 +543,13 @@ def _teacher_page(
         )
     link_html = f"<p>To'g'ridan-to'g'ri havola: <a href='{escape(link)}'>{escape(link)}</a></p>" if link else ""
     public = _public_base()
-    door = f"<p>Bolalar kirish sahifasi: <a href='{escape(public)}/kirish'>{escape(public)}/kirish</a></p>" if public else ""
-    lesson_options = "".join(
-        f"<option value='{row['id']}'>{escape(str(row['title']))}</option>" for row in lessons
+    door = (
+        f"<p>Bolalar kirish sahifasi: <a href='{escape(public)}/kirish'>{escape(public)}/kirish</a></p>"
+        if public
+        else ""
     )
-    student_options = "".join(
-        f"<option value='{row['id']}'>{escape(str(row['name']))}</option>" for row in students
-    )
+    lesson_options = "".join(f"<option value='{row['id']}'>{escape(str(row['title']))}</option>" for row in lessons)
+    student_options = "".join(f"<option value='{row['id']}'>{escape(str(row['name']))}</option>" for row in students)
     body = []
     for row in rows:
         mark = "qiynalyapti" if stuck(int(row["help_count"]), str(row["last_error"])) else "ishlayapti"

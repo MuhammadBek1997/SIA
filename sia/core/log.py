@@ -30,9 +30,7 @@ def setup_logging(process: str, console: bool = True, folder: Path | None = None
     target.parent.mkdir(parents=True, exist_ok=True)
     level = os.environ.get("SIA_LOG_LEVEL", "INFO").strip().upper() or "INFO"
     root.setLevel(level)
-    file_handler = TimedRotatingFileHandler(
-        target, when="midnight", backupCount=KEEP_DAYS, encoding="utf-8"
-    )
+    file_handler = TimedRotatingFileHandler(target, when="midnight", backupCount=KEEP_DAYS, encoding="utf-8")
     file_handler.setFormatter(logging.Formatter(FORMAT))
     root.addHandler(file_handler)
     if console:

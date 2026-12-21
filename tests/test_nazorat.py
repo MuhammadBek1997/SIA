@@ -7,7 +7,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from sia.store import connect
 from sia.nazorat import (
     OFFLINE,
     NazoratClient,
@@ -15,15 +14,15 @@ from sia.nazorat import (
     apply_control,
     camera_decision,
     camera_prompts,
-    collect_events,
-    event_line,
     class_report,
+    collect_events,
     ensure_unlocked,
+    event_line,
     owner_control,
     summarize,
     watch_unlock,
 )
-
+from sia.store import connect
 
 SAMPLE = {
     "config": {"camWatch": True},
@@ -239,7 +238,9 @@ class CameraPromptTest(unittest.TestCase):
         second = camera_prompts(payload, hosts, 1_010_000, seen)
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
-        self.assertEqual(first[0]["text"], "Ali (1-o'rin): kamerada bosh ko'rinmay qoldi (8 soniya). 1 daqiqa bloklaymizmi?")
+        self.assertEqual(
+            first[0]["text"], "Ali (1-o'rin): kamerada bosh ko'rinmay qoldi (8 soniya). 1 daqiqa bloklaymizmi?"
+        )
         self.assertNotIn("192.168", first[0]["text"])
         buttons = first[0]["keyboard"][0]
         self.assertEqual(buttons[0]["text"], "Ha, 1 daqiqa")
@@ -287,7 +288,14 @@ class CollectEventTest(unittest.TestCase):
         self.server.pins = []  # type: ignore[attr-defined]
         self.server.posts = []  # type: ignore[attr-defined]
         self.server.events = [  # type: ignore[attr-defined]
-            {"id": 1, "t": 1_700_000_000_000, "kind": "sayt", "ip": "192.168.0.1", "name": "Ali", "detail": "sayt:youtube.com"},
+            {
+                "id": 1,
+                "t": 1_700_000_000_000,
+                "kind": "sayt",
+                "ip": "192.168.0.1",
+                "name": "Ali",
+                "detail": "sayt:youtube.com",
+            },
         ]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -311,7 +319,14 @@ class CollectEventTest(unittest.TestCase):
         self.assertEqual(stored["kind"], "sayt")
         self.assertEqual(stored["student_name"], "Ali")
         self.server.events.append(  # type: ignore[attr-defined]
-            {"id": 2, "t": 1_700_000_003_000, "kind": "sayt", "ip": "192.168.0.1", "name": "Ali", "detail": "sayt:youtube.com"}
+            {
+                "id": 2,
+                "t": 1_700_000_003_000,
+                "kind": "sayt",
+                "ip": "192.168.0.1",
+                "name": "Ali",
+                "detail": "sayt:youtube.com",
+            }
         )
         second = collect_events(self.client, hosts, self.db, self.offset)
         self.assertEqual(second, ["Ali (1-o'rin): YouTube ochildi, 1 daqiqa bloklandi."])

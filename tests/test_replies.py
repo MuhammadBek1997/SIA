@@ -53,9 +53,7 @@ class SendRecordsIdsTest(unittest.TestCase):
             mock.patch.object(telegram_bot, "upsert", return_value={"auto": False}),
             mock.patch.object(telegram_bot, "office_turn", return_value=("maslahat", "")),
         ):
-            telegram_bot._handle_client(
-                mock.Mock(), None, {}, 1, {"id": 101, "first_name": "Ali"}, "salom", book
-            )
+            telegram_bot._handle_client(mock.Mock(), None, {}, 1, {"id": 101, "first_name": "Ali"}, "salom", book)
         remembered = [book.lookup(i) for i in range(50, 60) if book.lookup(i)]
         self.assertEqual(remembered, [Target(101, "Ali", "bot")])
 

@@ -3,9 +3,10 @@ import os
 import re
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 
@@ -118,10 +119,7 @@ def summarize(payload: dict[str, Any]) -> str:
     config = payload.get("config")
     watching = isinstance(config, dict) and config.get("camWatch") is True
     camera = "yoqilgan" if watching else "o'chirilgan"
-    return (
-        f"{online}/{len(rows)} ulangan. Bloklangan: {locked}. "
-        f"Ism kiritmagan: {unnamed}. Kamera kuzatuvi: {camera}."
-    )
+    return f"{online}/{len(rows)} ulangan. Bloklangan: {locked}. Ism kiritmagan: {unnamed}. Kamera kuzatuvi: {camera}."
 
 
 def class_report(client: NazoratClient | None = None) -> str:
@@ -382,7 +380,7 @@ def collect_events(
             continue
         if node_id <= last:
             continue
-        when = datetime.fromtimestamp(max(stamp, 0) / 1000, timezone.utc).isoformat()
+        when = datetime.fromtimestamp(max(stamp, 0) / 1000, UTC).isoformat()
         save_control_event(
             conn,
             node_id=node_id,
@@ -453,10 +451,12 @@ def camera_prompts(
                 "text": f"{label}: {reason} ({sec} soniya). 1 daqiqa bloklaymizmi?",
                 "ip": ip,
                 "t": stamp,
-                "keyboard": [[
-                    {"text": "Ha, 1 daqiqa", "callback_data": f"cam:yes:{token}"},
-                    {"text": "Yo'q", "callback_data": f"cam:no:{token}"},
-                ]],
+                "keyboard": [
+                    [
+                        {"text": "Ha, 1 daqiqa", "callback_data": f"cam:yes:{token}"},
+                        {"text": "Yo'q", "callback_data": f"cam:no:{token}"},
+                    ]
+                ],
             }
         )
     return prompts

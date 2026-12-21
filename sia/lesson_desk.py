@@ -6,6 +6,7 @@ import time
 
 from dotenv import load_dotenv
 
+from sia.core.log import setup_logging
 from sia.nazorat import (
     NazoratClient,
     NazoratError,
@@ -14,7 +15,6 @@ from sia.nazorat import (
     load_hosts,
     watch_unlock,
 )
-from sia.core.log import setup_logging
 from sia.store import connect
 
 log = logging.getLogger("sia.desk")
@@ -176,12 +176,17 @@ def main() -> None:
             if line in {"1", "darsni boshlash", "darsni boshlaymiz", "boshladik darsni"}:
                 client.start_class()
                 log.info("Dars boshlandi")
-                print("Tanishuv boshlandi. Qattiq nazorat yoqildi: oyna yopilsa ochiladi, YouTube bloklanadi.", flush=True)
+                print(
+                    "Tanishuv boshlandi. Qattiq nazorat yoqildi: oyna yopilsa ochiladi, YouTube bloklanadi.", flush=True
+                )
             elif line in {"2", "joylar almashdi", "joy almashdi"}:
                 moved = client.seats_moved()
                 known = moved.get("known")
                 log.info("Joy almashdi, eslab qolingan: %s", known)
-                print(f"Kameradan jimgina solishtiriladi. Almashgan bola o'z ishini ko'radi. Eslab qolingan: {known}.", flush=True)
+                print(
+                    f"Kameradan jimgina solishtiriladi. Almashgan bola o'z ishini ko'radi. Eslab qolingan: {known}.",
+                    flush=True,
+                )
             elif line in {"3", "holat"}:
                 print(_status(client), flush=True)
             elif line in {"5", "hulq"}:

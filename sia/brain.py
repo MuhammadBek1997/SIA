@@ -66,16 +66,12 @@ def _ask_openai(system: str, history: list[dict[str, str]]) -> str:
     key = os.environ.get("SIA_BRAIN_API_KEY", "").strip()
     model = os.environ.get("SIA_BRAIN_MODEL", "").strip()
     if not base or not key or not model:
-        raise RuntimeError(
-            "Ochiq model uchun SIA_BRAIN_BASE_URL, SIA_BRAIN_API_KEY va SIA_BRAIN_MODEL kerak."
-        )
+        raise RuntimeError("Ochiq model uchun SIA_BRAIN_BASE_URL, SIA_BRAIN_API_KEY va SIA_BRAIN_MODEL kerak.")
     messages = [{"role": "system", "content": system}]
     for turn in history[-20:]:
         role = "assistant" if turn.get("role") == "assistant" else "user"
         messages.append({"role": role, "content": turn.get("content", "")})
-    payload = json.dumps(
-        {"model": model, "messages": messages, "temperature": 0.3}
-    ).encode("utf-8")
+    payload = json.dumps({"model": model, "messages": messages, "temperature": 0.3}).encode("utf-8")
     request = urllib.request.Request(
         f"{base}/chat/completions",
         data=payload,

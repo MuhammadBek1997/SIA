@@ -74,9 +74,7 @@ def quiz_page(number: int, rng: random.Random | None = None) -> str:
     question = QUESTIONS[number - 1][0]
     buttons = []
     for index, option in enumerate(shown):
-        buttons.append(
-            f"<button type='button' data-pick='{index}'>{index + 1}. {escape(option)}</button>"
-        )
+        buttons.append(f"<button type='button' data-pick='{index}'>{index + 1}. {escape(option)}</button>")
     return f"""<!DOCTYPE html>
 <html lang="uz">
 <head>
@@ -97,7 +95,7 @@ def quiz_page(number: int, rng: random.Random | None = None) -> str:
     <div class="num">{number}-komp</div>
     <p>HTML savoli</p>
     <h1>{escape(question)}</h1>
-    <div id="board">{''.join(buttons)}</div>
+    <div id="board">{"".join(buttons)}</div>
     <p id="result"></p>
   </main>
   <script>
