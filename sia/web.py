@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import threading
@@ -12,6 +13,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from dotenv import load_dotenv
 
 from sia.classroom import help_student
+from sia.core.log import mask_path, setup_logging
 from sia.files import read_lesson_file
 from sia.html_quiz import QUESTIONS, check_answer, quiz_page
 from sia.store import (
@@ -32,6 +34,7 @@ from sia.store import (
     works_for_student,
 )
 
+log = logging.getLogger("sia.web")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDENT_PAGE = os.path.join(ROOT, "web", "student.html")
 HELP_LIMIT = 20
@@ -153,7 +156,12 @@ class App(BaseHTTPRequestHandler):
             self._fail(str(error))
 
     def log_message(self, fmt: str, *args: object) -> None:
+        # The default log would print student tokens from /s/<token> links.
         return
+
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        method = self.command or "-"
+        log.info("%s %s %s %s", self.client_address[0], method, mask_path(self.path or ""), code)
 
     def _teacher(self) -> bool:
         return teacher_cookie(self.headers.get("Cookie", ""))
@@ -408,6 +416,7 @@ class App(BaseHTTPRequestHandler):
         return self.rfile.read(length)
 
     def _fail(self, message: str) -> None:
+        log.warning("%s %s: %s", self.command, mask_path(self.path or ""), message)
         if self.path.startswith(("/api/", "/q/")):
             self._json(400, {"error": message})
             return
@@ -614,13 +623,22 @@ def _public_base() -> str:
     return ""
 
 
+class LoggingServer(ThreadingHTTPServer):
+    def handle_error(self, request: object, client_address: tuple[str, int]) -> None:
+        log.exception("So'rovni bajarishda kutilmagan xato (%s)", client_address[0])
+
+
 def main() -> None:
     load_dotenv()
+    setup_logging("web")
     teacher_password()
     port = int(os.environ.get("SIA_PORT", "8765"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), App)
-    print(f"SIA sinf: http://127.0.0.1:{port}/teacher", flush=True)
-    server.serve_forever()
+    server = LoggingServer(("0.0.0.0", port), App)
+    log.info("SIA sinf: http://127.0.0.1:%s/teacher", port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        log.info("Veb server to'xtatildi.")
 
 
 if __name__ == "__main__":

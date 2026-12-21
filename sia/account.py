@@ -1,9 +1,11 @@
 import asyncio
+import logging
 import os
 import queue
 import threading
 from pathlib import Path
 
+log = logging.getLogger("sia.account")
 ROOT = Path(__file__).resolve().parents[1]
 SESSION = ROOT / "data" / "sia"
 
@@ -48,6 +50,7 @@ def _run() -> None:
     try:
         asyncio.run(_watch())
     except Exception as exc:
+        log.exception("Hisob kuzatuvi to'xtadi")
         inbox.put({"kind": "status", "text": f"Hisob kuzatuvi to'xtadi: {type(exc).__name__}"})
 
 
@@ -110,7 +113,7 @@ async def _watch() -> None:
                 peer = await client.get_input_entity(user_id)
                 await client(MarkDialogUnreadRequest(peer=InputDialogPeer(peer), unread=True))
             except Exception:
-                pass
+                log.warning("Suhbatni o'qilmagan qilib bo'lmadi (id=%s)", user_id, exc_info=True)
 
     unread = []
     async for dialog in client.iter_dialogs(limit=40):
