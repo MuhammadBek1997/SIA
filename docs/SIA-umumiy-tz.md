@@ -82,13 +82,13 @@ Asl hujjatlardagi qoidalar bu yerda birlashtirildi. Ziddiyatlar 0.1-bo'limdagi t
 | Terminal chat | `main.py`, `memory.py` | ✅ Oxirgi 20 xabar va "eslab qol" qoidalari |
 | Telegram bot | `telegram_bot.py`, `standing.py`, `contacts.py`, `character.py` | ✅ Maslahat, avtojavob, `/xabar`, `/yoz`, `/sinf`, `/blok`, `/och`, kamera tugmalari |
 | Shaxsiy hisob kuzatuvi | `account.py`, `account_login.py` | ✅ Telethon, `data\sia.session` |
-| Dars sayti | `web.py`, `store.py`, `classroom.py`, `files.py`, `web\student.html` | ✅ 18.12 da to'liq sinaldi: kirish, 3 bosqichli yordam, «Ha» bilan yamoq, o'qituvchi jadvali |
-| HTML quiz | `html_quiz.py` | ✅ 24 ta savol (`/q/<son>`) |
+| Dars sayti | `web.py`, `store.py`, `classroom.py`, `files.py`, `web\student.html` | ✅ 18.12 da to'liq sinaldi: kirish, 3 bosqichli yordam, «Ha» bilan yamoq, o'qituvchi jadvali. 22.12: avtomatik saqlash va «Tekshirish» (branch'da, `main` ga qo'shilmagan) |
+| HTML quiz | `html_quiz.py` | ✅ 24 ta savol (`/q/<son>`). Variantlar aralashadi, javob serverda tekshiriladi va saqlanadi (K0-2) |
 | Nazorat mijozi | `nazorat.py` | ✅ health, data, requests, events, lock, unlock, unlock-all, deny. Hodisalar `events` jadvaliga yoziladi |
-| Dars terminali | `lesson_desk.py` | 🟡 Darsni boshlash, joy almashdi, holat, hulq, kamera so'roviga ha/yo'q. Node'ga PIN'siz murojaat qiladi (faqat o'qituvchi IP'si bilan ishlaydi) |
+| Dars terminali | `lesson_desk.py` | ✅ Darsni boshlash, joy almashdi, holat, hulq, kamera so'roviga ha/yo'q. Node'ga `NazoratClient` orqali, manzil va PIN `.env` dan (K0-3). Haqiqiy Node bilan hali sinalmagan |
 | Kod vositalari, agent | `tools.py`, `agents.py` | ⬜ Fayllar bo'sh |
 | Skill'lar | `skills\` | ⬜ Papka yo'q |
-| Testlar | `tests\` | ✅ 32 ta test o'tadi (`.venv\Scripts\python -m unittest discover -s tests`) |
+| Testlar | `tests\` | ✅ 57 ta test o'tadi (`.venv\Scripts\python -m pytest`). ruff va GitHub Actions (K0-5) |
 
 18.12 da tuzatilganlari: Telegram egasi faqat `.env` dan olinadi; o'quvchi paroli va tokeni URL'da ko'rinmaydi; `.env.example` to'ldirildi; `data\lesson_journal.json` ignore'ga qo'shildi.
 
@@ -243,7 +243,7 @@ Asl hujjatlarni shu ro'yxat bo'yicha yangilash kerak:
 | 8 | `requirements.txt` da httpx yo'q | `nazorat-roadmap.md` 11-xavf | Qo'shilgan |
 | 9 | Sinf ro'yxatlari bo'sh | `plan.txt` | `data\rosters-7T-2026-12-17.json` bor |
 | 10 | Telegramda `/sinf`, `/blok`, `/och` — asosiy yo'l | `nazorat-roadmap.md` N0 | Dars paytida asosiy yo'l terminal (`lesson_desk.py`). Telegram buyruqlari zaxira sifatida qoladi |
-| 11 | `README.md` faqat terminal chatni tushuntiradi | `README.md` | Bot, dars sayti va dars terminalini ishga tushirish ham yozilishi kerak |
+| 11 | `README.md` faqat terminal chatni tushuntiradi | `README.md` | ✅ K0-6 da yangilangan: har jarayon va `.env` sozlamalari yozilgan |
 
 ## 9. Ochiq savollar (egaga)
 

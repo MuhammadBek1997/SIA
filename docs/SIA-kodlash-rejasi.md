@@ -22,12 +22,14 @@ Kodga katta o'zgarish faqat shu o'zgarishni talab qiladigan funksiya kerak bo'lg
 ### 1.2 Xatolar (darhol tuzatiladi)
 | # | Xato | Qayerda | Oqibat |
 |---|---|---|---|
-| X1 | `reply_targets` va `reply_names` hech qayerda to'ldirilmaydi | `telegram_bot.py` | Ega A odamning xabariga reply qilib `/yoz` yozsa, javob **oxirgi yozgan odamga** ketadi. Bu boshqa odam bo'lishi mumkin |
-| X2 | Quizda to'g'ri javob doim 1-variant, aralashtirilmaydi, javob yozilmaydi | `html_quiz.py` | Bola birinchi tugmani bosib ham to'g'ri javob beradi |
-| X3 | Dars terminali Node'ga PIN'siz va manzili qattiq yozilgan holda murojaat qiladi (`urllib`, `nazorat.py` ishlatilmaydi) | `lesson_desk.py` | S.I.A boshqa kompyuterga ko'chsa, terminal ishlamay qoladi |
+| X1 ✅ | `reply_targets` va `reply_names` hech qayerda to'ldirilmaydi | `telegram_bot.py` | Ega A odamning xabariga reply qilib `/yoz` yozsa, javob **oxirgi yozgan odamga** ketadi. Bu boshqa odam bo'lishi mumkin |
+| X2 ✅ | Quizda to'g'ri javob doim 1-variant, aralashtirilmaydi, javob yozilmaydi | `html_quiz.py` | Bola birinchi tugmani bosib ham to'g'ri javob beradi |
+| X3 ✅ | Dars terminali Node'ga PIN'siz va manzili qattiq yozilgan holda murojaat qiladi (`urllib`, `nazorat.py` ishlatilmaydi) | `lesson_desk.py` | S.I.A boshqa kompyuterga ko'chsa, terminal ishlamay qoladi |
 | X4 | O'rin raqami `hosts.json` dagi indeksdan hisoblanadi (`index < 21` degan qo'lda yozilgan shart) | `nazorat.py` `seat_number` | Ro'yxat o'zgarsa, o'rinlar jimgina siljib ketadi |
-| X5 | `DEFAULT_HOSTS = C:\Users\Muhammad\...` | `nazorat.py` | Boshqa kompyuterda ishlamaydi |
+| X5 ✅ | `DEFAULT_HOSTS = C:\Users\Muhammad\...` | `nazorat.py` | Boshqa kompyuterda ishlamaydi |
 | X6 | JSON fayllar bir nechta oqimdan atomik bo'lmagan usulda yoziladi | `contacts.py`, `standing.py`, `character.py`, `memory.py` | Bir vaqtda yozilganda fayl buzilishi mumkin |
+
+✅ — tuzatilgan (K0, `main` da). X4 K2-5 da, X6 K2-3 da yopiladi.
 
 ### 1.3 Tuzilmadagi kamchiliklar
 | # | Muammo | Nima uchun muhim |
@@ -112,12 +114,14 @@ Har K-bosqich `SIA-ish-rejasi.md` dagi bosqichning kod qismi.
 ### K0 — Xatolar va asbob-uskunalar (2–3 kun, ish rejasidagi 0-bosqichdan oldin)
 | ID | Ish | Tayyor belgisi |
 |---|---|---|
-| K0-1 | X1: `/yoz` reply'ni tuzatish. Har yuborilgan xabarning `message_id` si va kimdan kelgani saqlanadi. Reply topilmasa, javob yuborilmaydi va "kimga?" deb so'raladi | Test: A odamning xabariga reply qilinsa, javob A ga ketadi. Reply'siz va bir nechta odam bo'lsa, so'raladi |
-| K0-2 | X2: quiz variantlari har safar aralashtiriladi, javob tekshiriladi va saqlanadi (yoki quiz faqat Node'da qoladi — qaror qilinadi) | Test: to'g'ri javobning o'rni o'zgarib turadi |
-| K0-3 | X3, X5: `lesson_desk.py` `NazoratClient` dan foydalanadi, manzil va PIN `.env` dan olinadi | Node PIN bilan ishlaganda ham terminal ishlaydi |
-| K0-4 | `logging`: `data\logs\sia-*.log`, kunlik rotatsiya. `print` faqat terminal interfeysida qoladi | Darsdan keyin jurnalda hodisalar va xatolar ko'rinadi |
-| K0-5 | ruff, pytest, `pyproject.toml`, versiyasi qat'iy belgilangan bog'liqliklar (`requirements.lock`), GitHub Actions (lint va testlar) | PR ochilganda CI yashil bo'ladi |
-| K0-6 | README: har jarayonni ishga tushirish, `.env` sozlamalari | Yangi odam README bo'yicha hammasini ishga tushira oladi |
+| K0-1 ✅ | X1: `/yoz` reply'ni tuzatish. Har yuborilgan xabarning `message_id` si va kimdan kelgani saqlanadi. Reply topilmasa, javob yuborilmaydi va "kimga?" deb so'raladi | Test: A odamning xabariga reply qilinsa, javob A ga ketadi. Reply'siz va bir nechta odam bo'lsa, so'raladi |
+| K0-2 ✅ | X2: quiz variantlari har safar aralashtiriladi, javob tekshiriladi va saqlanadi (yoki quiz faqat Node'da qoladi — qaror qilinadi) | Test: to'g'ri javobning o'rni o'zgarib turadi |
+| K0-3 ✅ | X3, X5: `lesson_desk.py` `NazoratClient` dan foydalanadi, manzil va PIN `.env` dan olinadi | Node PIN bilan ishlaganda ham terminal ishlaydi |
+| K0-4 ✅ | `logging`: `data\logs\sia-*.log`, kunlik rotatsiya. `print` faqat terminal interfeysida qoladi | Darsdan keyin jurnalda hodisalar va xatolar ko'rinadi |
+| K0-5 ✅ | ruff, pytest, `pyproject.toml`, versiyasi qat'iy belgilangan bog'liqliklar (`requirements.lock`), GitHub Actions (lint va testlar) | PR ochilganda CI yashil bo'ladi |
+| K0-6 ✅ | README: har jarayonni ishga tushirish, `.env` sozlamalari | Yangi odam README bo'yicha hammasini ishga tushira oladi |
+
+K0 to'liq bajarilgan: PR #1 bilan `main` ga qo'shilgan, CI yashil.
 
 ### K1 — Sinov darsi uchun (ish rejasidagi 0-bosqich, 1 hafta)
 Mavjud `web.py` ichida qilinadi. Hozircha FastAPI'ga ko'chirilmaydi, chunki dars oldidan katta o'zgarish xavfli.
