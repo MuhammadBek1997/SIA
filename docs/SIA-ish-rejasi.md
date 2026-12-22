@@ -52,13 +52,16 @@ Maqsad: dars saytida bitta haqiqiy dars o'tadi. Rahbar natijani ko'radi va serve
 | 0-3 | Qiynalish belgisi: bir xil xato 2 marta qaytsa yoki uzoq jim tursa | `stuck()` uchun testlar o'tadi |
 | 0-4 | O'qituvchi loginiga urinishlar cheklovi: 5 marta xato bo'lsa, 5 daqiqa kutish | Test o'tadi |
 | 0-5 | Dars oxiri hisoboti: nechta bola kirdi, nechtasi yordam oldi, kim qiynaldi, eng ko'p qaysi xato chiqdi. CSV ham chiqadi | `/teacher/hisobot` sahifasi ochiladi |
-| 0-10 | Bolaning kodi avtomatik saqlanadi: o'zgargach bir necha soniyada va sahifa yopilayotganda. Asl dars fayli o'zgarmaydi, kod faqat bazadagi bolaning qatoriga yoziladi | Sahifa yangilansa yoki yopilib ochilsa, kod yo'qolmaydi. O'qituvchi bolaning oxirgi kodini ko'radi |
-| 0-11 | "Tekshirish" tugmasi: Python kodi bola kompyuteridagi brauzerda (Pyodide) ishga tushadi, natija yoki xato ko'rinadi. HTML fayl sahifa sifatida ko'rsatiladi. Xato o'zi "Xato matni" maydoniga tushadi, natija bazaga yoziladi. O'qituvchi jadvalida "Tekshiruv" ustuni: "ishladi" yoki "xato: ..." | Bola `print` natijasini va xatoni darhol ko'radi. Cheksiz sikl sahifani qotirmaydi, 10 soniyada to'xtatiladi |
+| 0-10 ✅ | Bolaning kodi avtomatik saqlanadi: o'zgargach bir necha soniyada va sahifa yopilayotganda. Asl dars fayli o'zgarmaydi, kod faqat bazadagi bolaning qatoriga yoziladi | Sahifa yangilansa yoki yopilib ochilsa, kod yo'qolmaydi. O'qituvchi bolaning oxirgi kodini ko'radi |
+| 0-11 ✅ | "Tekshirish" tugmasi: Python kodi bola kompyuteridagi brauzerda (Pyodide) ishga tushadi, natija yoki xato ko'rinadi. HTML fayl sahifa sifatida ko'rsatiladi. Xato o'zi "Xato matni" maydoniga tushadi, natija bazaga yoziladi. O'qituvchi jadvalida "Tekshiruv" ustuni: "ishladi" yoki "xato: ..." | Bola `print` natijasini va xatoni darhol ko'radi. Cheksiz sikl sahifani qotirmaydi, 10 soniyada to'xtatiladi |
+| 0-13 | Darsni yashirish (arxivlash): eski yoki noto'g'ri ochilgan dars o'qituvchi sahifasida "Yashirish" tugmasi bilan ro'yxatdan olinadi va bolalarga ko'rinmaydi. Bolalarning shu darsdagi kodi bazada qoladi | Yashirilgan dars vazifa berish ro'yxatida ham, bola sahifasida ham chiqmaydi |
 | 0-12 | Muharrir (Monaco) va Pyodide fayllari S.I.A serverining o'zidan beriladi, internetga bog'liq bo'lmaydi | Internet uzilgan holda ham muharrir ochiladi va Tekshirish ishlaydi |
 | 0-6 | Dars materiali: 5-sinf uchun HTML vazifa va bolalar boshlaydigan fayl | Fayl `files.py` himoyasidan o'tadi |
-| 0-7 | Quruq mashq: firewall, 3 ta kompyuter va telefondan kirish | O'qituvchi o'zi o'quvchi bo'lib butun yo'lni bosib chiqadi |
+| 0-7 | Quruq mashq: firewall, 3 ta kompyuter va telefondan kirish. Sozlamalar tekshiriladi: `.env` dagi `NAZORAT_URL`, `NAZORAT_PIN`, `NAZORAT_HOSTS` (yoki `data\hosts.json` Node'dagi ro'yxat bilan bir xil) | O'qituvchi o'zi o'quvchi bo'lib butun yo'lni bosib chiqadi |
 | 0-8 | **Dars** | — |
 | 0-9 | Natijani yozish: hisobot rahbarga yuboriladi, bolalarning gaplari va topilgan muammolar yozib olinadi | `docs\sinov-darsi-natija.md` |
+
+✅ — bajarilgan, `dars-sayti/saqlash-va-tekshirish` branch'ida (hali `main` ga qo'shilmagan). Avtomatik tekshiruv va "Topshirdim" (D-4), `input()` (D-5) sinov darsidan keyin qilinadi.
 
 **Bosqich yakuni**: dars o'tdi, birorta kompyuter yoki bola "tiqilib qolmadi", hisobot rahbarga yetdi.
 
