@@ -77,6 +77,16 @@ class TeacherColumnTest(unittest.TestCase):
         self.assertIn("xato: NameError: name &#x27;y&#x27; is not defined", page)
 
 
+class WorkerCodeTest(unittest.TestCase):
+    def test_worker_source_keeps_escaped_newlines(self) -> None:
+        # Inside the JS template string a bare "\n" becomes a real line break and breaks the worker.
+        page = (Path(__file__).resolve().parents[1] / "web" / "student.html").read_text(encoding="utf-8")
+        start = page.index("const WORKER_CODE = `")
+        worker = page[start : page.index("`;", start)]
+        self.assertNotIn('"\\n"', worker)  # one backslash: broken
+        self.assertIn('"\\\\n"', worker)  # two backslashes: what the worker needs
+
+
 class RunHttpTest(unittest.TestCase):
     def test_save_and_run_endpoints(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

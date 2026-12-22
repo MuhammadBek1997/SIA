@@ -152,9 +152,9 @@
         const scope = py.globals.get("dict")();
         try {
           await py.runPythonAsync(event.data.code, { globals: scope });
-          postMessage({ ok: true, output: lines.join("\n") });
+          postMessage({ ok: true, output: lines.join("\\n") });
         } catch (error) {
-          postMessage({ ok: false, output: lines.join("\n"), error: String(error.message || error) });
+          postMessage({ ok: false, output: lines.join("\\n"), error: String(error.message || error) });
         } finally {
           scope.destroy();
         }
@@ -190,6 +190,13 @@
           clearTimeout(timer);
           resolve(event.data);
         };
+        worker.onerror = (event) => {
+          clearTimeout(timer);
+          event.preventDefault();
+          worker.terminate();
+          worker = null;
+          resolve({ ok: false, output: "Python ishga tushmadi: " + (event.message || "noma'lum xato") });
+        };
         worker.postMessage({ code: source });
       });
     }
@@ -219,7 +226,7 @@
           ok = result.ok;
           text = ok ? result.output : [result.output, shortError(result.error || "", work.filename)].filter(Boolean).join("\n");
           showOutput(ok, text);
-          if (!ok) document.querySelector("#error").value = text.slice(-1500);
+          document.querySelector("#error").value = ok ? "" : text.slice(-1500);
         } else if (name.endsWith(".html") || name.endsWith(".htm")) {
           output.hidden = true;
           preview.hidden = false;
